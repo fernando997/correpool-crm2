@@ -2,6 +2,7 @@
 
 import { useState, useRef, useCallback } from 'react'
 import { useApp } from '@/contexts/AppContext'
+import { paginaPermitida } from '@/lib/escopo'
 import { useRouter } from 'next/navigation'
 import type { Lead, StatusFunil, Temperatura } from '@/types'
 import { Database, Download, Upload, AlertTriangle, FileJson, Table, Users } from 'lucide-react'
@@ -92,8 +93,8 @@ export default function DadosPage() {
   const { currentUser, leads, users, downloadBackup, restoreFromBackup, importFromCRM } = useApp()
   const router = useRouter()
 
-  // Redirect non-admins
-  if (currentUser && currentUser.tipo !== 'admin') {
+  // Redirect non-admins (e admins com visão restrita: o backup traz todos os leads)
+  if (currentUser && (currentUser.tipo !== 'admin' || !paginaPermitida(currentUser, '/dados'))) {
     router.replace('/dashboard')
     return null
   }

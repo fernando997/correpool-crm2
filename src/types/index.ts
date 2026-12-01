@@ -53,6 +53,9 @@ export interface User {
   google_refresh_token?: string
   google_email?: string
   pode_transferir?: boolean
+  // Admin com visão restrita (ids de closers): só vê esses / não vê esses
+  verSomenteVendedores?: string[]
+  ocultarVendedores?: string[]
 }
 
 export interface Lead {

@@ -1,6 +1,6 @@
 'use client'
 
-import React, { createContext, useContext, useState, useCallback, useEffect } from 'react'
+import React, { createContext, useContext, useState, useCallback, useEffect, useMemo } from 'react'
 import type {
   User, Lead, Anotacao, HistoricoMovimentacao,
   StatusFunil, Alerta, Meta,
@@ -10,6 +10,24 @@ import { supabase } from '@/lib/supabase'
 import { calcLeadScore, isLeadParado, isFollowupAtrasado } from '@/lib/utils'
 import { MOCK_USERS, MOCK_LEADS, MOCK_ANOTACOES, MOCK_HISTORICO, CREDENTIALS } from '@/lib/mockData'
 import { LEAD_ENHANCEMENTS } from '@/lib/leadEnhancements'
+import { lerListaIds, temEscopo, leadNoEscopo, usuarioNoEscopo } from '@/lib/escopo'
+
+// Visão restrita por closer (10_escopo_usuarios.sql). Consulta separada da principal:
+// se as colunas ainda não existirem no banco, o CRM segue normal, sem restrição.
+async function buscarEscopos(): Promise<Map<string, Pick<User, 'verSomenteVendedores' | 'ocultarVendedores'>>> {
+  const mapa = new Map<string, Pick<User, 'verSomenteVendedores' | 'ocultarVendedores'>>()
+  try {
+    const { data, error } = await supabase.from('users').select('id, ver_somente_vendedores, ocultar_vendedores')
+    if (error || !data) return mapa
+    for (const e of data as Record<string, unknown>[]) {
+      mapa.set(e.id as string, {
+        verSomenteVendedores: lerListaIds(e.ver_somente_vendedores),
+        ocultarVendedores: lerListaIds(e.ocultar_vendedores),
+      })
+    }
+  } catch { /* colunas não existem ainda */ }
+  return mapa
+}
 
 // Busca todas as linhas de uma tabela contornando o limite de 1000 do Supabase
 async function fetchAllRows<T>(
@@ -200,6 +218,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       // DB pronto — carrega dados reais
       setDbReady(true)
 
+      const escopos = await buscarEscopos()
       const mappedUsers: User[] = (usersData ?? []).map((u: Record<string, unknown>) => ({
         id: u.id as string,
         nome: u.nome as string,
@@ -208,6 +227,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         vendedorVinculado: (u.vendedor_vinculado as string) ?? undefined,
         ativo: u.ativo !== false,
         pode_transferir: (u.pode_transferir as boolean) ?? false,
+        ...escopos.get(u.id as string),
       }))
       setUsers(mappedUsers)
 
@@ -387,6 +407,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }
     } catch { /* colunas não existem ainda — ignora */ }
 
+    const escopo = (await buscarEscopos()).get(data.id)
+
     const user: User = {
       id: data.id,
       nome: data.nome,
@@ -397,6 +419,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       pode_transferir: (data as Record<string, unknown>).pode_transferir as boolean ?? false,
       google_refresh_token,
       google_email,
+      ...escopo,
     }
     setCurrentUser(user)
     localStorage.setItem('crm_user', JSON.stringify(user))
@@ -755,16 +778,31 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const googleConnected = !!currentUser?.google_refresh_token
 
+  // ── Visão restrita por closer ───────────────────────────────────────────────
+  // Todas as páginas recebem daqui os dados já filtrados; o estado completo fica só aqui dentro.
+  const visao = useMemo(() => {
+    if (!temEscopo(currentUser)) return { leads, anotacoes, historico, alertas, users }
+    const leadsV = leads.filter((l) => leadNoEscopo(currentUser, l))
+    const ids = new Set(leadsV.map((l) => l.id))
+    return {
+      leads: leadsV,
+      anotacoes: anotacoes.filter((a) => ids.has(a.lead_id)),
+      historico: historico.filter((h) => ids.has(h.lead_id)),
+      alertas: alertas.filter((a) => ids.has(a.lead_id)),
+      users: users.filter((u) => usuarioNoEscopo(currentUser, u)),
+    }
+  }, [currentUser, leads, anotacoes, historico, alertas, users])
+
   return (
     <AppContext.Provider
       value={{
         currentUser, login, logout,
         googleConnected, refreshGoogleConnection,
-        leads, updateLead, moveLead, addLead, deleteLead, transferLead,
-        anotacoes, addAnotacao, deleteAnotacao, updateAnotacao,
-        historico,
-        users, addUser, updateUser, toggleUserAtivo,
-        alertas, resolveAlerta,
+        leads: visao.leads, updateLead, moveLead, addLead, deleteLead, transferLead,
+        anotacoes: visao.anotacoes, addAnotacao, deleteAnotacao, updateAnotacao,
+        historico: visao.historico,
+        users: visao.users, addUser, updateUser, toggleUserAtivo,
+        alertas: visao.alertas, resolveAlerta,
         metas, addMeta, updateMeta, deleteMeta,
         loading,
         downloadBackup, restoreFromBackup, importFromCRM,

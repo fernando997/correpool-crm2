@@ -10,6 +10,7 @@ import {
 import Image from 'next/image'
 import { useApp } from '@/contexts/AppContext'
 import { cn } from '@/lib/utils'
+import { paginaPermitida } from '@/lib/escopo'
 
 const NAV = [
   { href: '/dashboard', label: 'Dashboard',  icon: LayoutDashboard },
@@ -124,7 +125,7 @@ export default function Sidebar() {
           </p>
         )}
 
-        {filterNav(NAV, role).map((item) => {
+        {filterNav(NAV, role).filter((n) => paginaPermitida(currentUser, n.href)).map((item) => {
           const active = pathname.startsWith(item.href)
 
           return (

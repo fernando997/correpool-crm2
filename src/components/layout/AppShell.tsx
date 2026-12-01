@@ -11,6 +11,7 @@ import Image from 'next/image'
 import { useApp } from '@/contexts/AppContext'
 import Sidebar from './Sidebar'
 import { cn } from '@/lib/utils'
+import { paginaPermitida } from '@/lib/escopo'
 import type { Lead } from '@/types'
 
 const NAV = [
@@ -242,6 +243,10 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     if (!loading && currentUser?.tipo === 'marketing' && !pathname.startsWith('/marketing')) {
       router.replace('/marketing')
     }
+    // Visão restrita: páginas que expõem o CRM inteiro ficam bloqueadas
+    if (!loading && currentUser && !paginaPermitida(currentUser, pathname)) {
+      router.replace('/dashboard')
+    }
   }, [currentUser, loading, router, pathname])
 
   useEffect(() => { setDrawerOpen(false) }, [pathname])
@@ -260,11 +265,12 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const alertCount = alertas.filter((a) => !a.resolvido).length
   const roleCfg    = ROLE_CONFIG[currentUser.tipo] ?? ROLE_CONFIG.sdr
   const initial    = currentUser.nome.charAt(0).toUpperCase()
-  const visibleNav = currentUser.tipo === 'marketing'
+  const visibleNav = (currentUser.tipo === 'marketing'
     ? NAV.filter((n) => n.href === '/marketing')
     : currentUser.tipo === 'admin'
       ? NAV
       : NAV.filter((n) => !n.adminOnly)
+  ).filter((n) => paginaPermitida(currentUser, n.href))
 
   function handleLogout() {
     logout()
