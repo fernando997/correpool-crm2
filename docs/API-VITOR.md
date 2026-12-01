@@ -14,6 +14,7 @@ Cabeçalho `Idempotency-Key: <id único da ação>` obrigatório em POST e PATCH
 | GET | `/leads/{id}/anotacoes` | Todas as anotações do lead (de qualquer autor) |
 | POST | `/leads/{id}/anotacoes` | Anotação assinada pela IA do canal do lead |
 | GET | `/vendedores?papel=closer` | Closers ativos `{ id, nome, fila }` |
+| GET | `/agenda?de=&ate=&vendedor_id=` | Reuniões ativas (horários ocupados) por closer |
 
 **POST /leads**
 ```json
@@ -42,8 +43,13 @@ Cabeçalho `Idempotency-Key: <id único da ação>` obrigatório em POST e PATCH
 ```
 → `200 { "ok": true, "id": "…", "etapa": "…", "alterados": ["utm_anuncio", "origem", …] }` (`alterados` vazio = nada mudou).
 - Para `agendado` são obrigatórios closer e data. **Fila** (`fila: true` na lista de closers) recebe lead, mas não recebe reunião → 409.
-- **Não compareceu:** `{ "etapa": "nao_compareceu" }`. Só para lead em `agendado` (outra etapa → 409); não envie `data_reuniao` junto (400). A reunião deixa de contar como ocupada na agenda da Camila, porque o lead sai de `agendado`.
+- **Não compareceu:** `{ "etapa": "nao_compareceu" }`. Só para lead em `agendado` (outra etapa → 409); não envie `data_reuniao` junto (400). A reunião deixa de ocupar o horário do closer.
 - **Remarcar quem não compareceu:** `{ "etapa": "agendado", "data_reuniao": "<nova data>", "link_reuniao": "…" }`. A nova `data_reuniao` é obrigatória (400 sem ela).
+- **Choque de horário:** o CRM é a fonte única de horário ocupado. Cada reunião ocupa 40 min do closer, e duas reuniões ativas do mesmo closer não podem se sobrepor. PATCH em horário ocupado → **409** com `erro.codigo = "horario_ocupado"`: ofereça outro horário ao lead, não repita a chamada.
+- **GET /agenda** → `{ gerado_em, duracao_min, reunioes: [{ lead_id, vendedor_id, vendedor_nome, inicio, fim, etapa }] }`. Padrão: de agora a +14 dias; `de`/`ate` em ISO 8601 com fuso (máx. 62 dias). Traz todos os closers e leads em qualquer etapa, marcados pela IA ou pela equipe. O que não está na lista está livre no CRM.
+- Uma reunião deixa de ocupar horário quando o lead vai para `reuniao_realizada`, `nao_compareceu`, `declinado` ou `descartado`, quando é remarcada (libera o horário antigo) ou cancelada na ficha.
+- **Remarcar** quem já está em `agendado`: PATCH só com a nova `data_reuniao`. Fica no histórico do lead.
+- Ordem recomendada ao confirmar com o lead: PATCH no CRM (reserva o horário) → criar o evento no Google → PATCH com `link_reuniao`.
 - UTM e origem: em lead **criado pela IA** o valor é corrigido. Em lead que veio de outro canal (formulário etc.) só preenche campo vazio; se já tiver valor diferente → 409.
 - `sdr_id`: só `vitor-ia` ou `camila-ia`. Se o lead já tem SDR humano → 409.
 - Toda mudança de UTM, origem, SDR e closer fica registrada na auditoria do CRM (valor anterior → novo, data/hora e chave).
@@ -54,4 +60,4 @@ Cabeçalho `Idempotency-Key: <id único da ação>` obrigatório em POST e PATCH
 **POST /leads/{id}/anotacoes** → `{ "texto": "Resumo: …" }` → `201 { "ok": true, "id": "…", "criado_em": "…" }`
 
 **Erros** → `{ "ok": false, "erro": { "codigo": "…", "mensagem": "…" } }`
-400 dado_invalido · 401 chave_invalida · 403 sem_permissao (ex.: etapa `fechado`, campo fora da lista, listar ou excluir leads) · 404 nao_encontrado · 409 conflito (Idempotency-Key reutilizada com outro corpo; lead já com o closer; Fila não recebe reunião; atribuição original ou SDR humano) · 429 limite_excedido (60/min, veja `Retry-After`)
+400 dado_invalido · 401 chave_invalida · 403 sem_permissao (ex.: etapa `fechado`, campo fora da lista, listar ou excluir leads) · 404 nao_encontrado · 409 conflito ou horario_ocupado (closer já tem reunião no horário; Idempotency-Key reutilizada com outro corpo; lead já com o closer; Fila não recebe reunião; atribuição original ou SDR humano) · 429 limite_excedido (60/min, veja `Retry-After`)

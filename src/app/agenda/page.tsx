@@ -44,7 +44,26 @@ export default function AgendaPage() {
   }
 
   // ── Reuniões ──────────────────────────────────────────────────
-  const filteredReunioes = leads.filter((l) => l.reuniao_agendada && l.data_reuniao && visibleFilter(l))
+  // Futuras: só as que ocupam horário (reunião ativa). Passadas continuam para consulta.
+  // reuniao_ativa indefinido (modo demo, sem a coluna) → mostra como antes.
+  const filteredReunioes = leads.filter((l) =>
+    l.reuniao_agendada && l.data_reuniao && visibleFilter(l)
+    && (l.reuniao_ativa !== false || l.data_reuniao < todayStr))
+
+  // Choque: duas reuniões ativas do mesmo closer se sobrepondo (a trava do banco impede; isto é só o alarme)
+  const emChoque = new Set<string>()
+  const ativasPorCloser: Record<string, typeof leads> = {}
+  leads.filter((l) => l.reuniao_ativa && l.reuniao_inicio && l.reuniao_fim && l.vendedor_id)
+    .forEach((l) => { (ativasPorCloser[l.vendedor_id] ||= []).push(l) })
+  Object.values(ativasPorCloser).forEach((lista) => {
+    lista.sort((a, b) => new Date(a.reuniao_inicio!).getTime() - new Date(b.reuniao_inicio!).getTime())
+    for (let i = 1; i < lista.length; i++) {
+      if (new Date(lista[i].reuniao_inicio!) < new Date(lista[i - 1].reuniao_fim!)) {
+        emChoque.add(lista[i].id)
+        emChoque.add(lista[i - 1].id)
+      }
+    }
+  })
   const vendedores = users.filter((u) => u.tipo === 'vendedor')
 
   const firstDay = new Date(viewYear, viewMonth, 1).getDay()
@@ -330,12 +349,13 @@ export default function AgendaPage() {
                       return (
                         <div
                           key={l.id}
-                          className="flex items-center gap-3 p-2.5 bg-[#F5F7FA] rounded-lg hover:bg-[#EEF1F5] cursor-pointer transition-colors"
+                          className={cn('flex items-center gap-3 p-2.5 bg-[#F5F7FA] rounded-lg hover:bg-[#EEF1F5] cursor-pointer transition-colors', emChoque.has(l.id) && 'ring-2 ring-red-400')}
                           onClick={() => router.push(`/leads/${l.id}`)}
                         >
                           <div className="w-1.5 h-8 rounded-full" style={{ backgroundColor: TEMPERATURA_COLORS[l.temperatura] }} />
                           <div className="flex-1 min-w-0">
                             <p className="text-sm font-semibold text-[#1F2D3D] truncate">{l.nome}</p>
+                            {emChoque.has(l.id) && <p className="text-[10px] font-bold text-red-500">Choque de horário</p>}
                             <div className="flex items-center gap-2 text-xs text-[#6B7C93]">
                               <Clock size={10} /> {l.hora_reuniao || 'Horario nao definido'}
                               <span>/</span>
@@ -381,7 +401,7 @@ export default function AgendaPage() {
                   return (
                     <div
                       key={l.id}
-                      className="p-3 bg-[#F5F7FA] rounded-lg hover:bg-[#EEF1F5] cursor-pointer transition-colors group"
+                      className={cn('p-3 bg-[#F5F7FA] rounded-lg hover:bg-[#EEF1F5] cursor-pointer transition-colors group', emChoque.has(l.id) && 'ring-2 ring-red-400')}
                       onClick={() => router.push(`/leads/${l.id}`)}
                     >
                       <div className="flex items-start justify-between gap-2 mb-2">
@@ -390,6 +410,7 @@ export default function AgendaPage() {
                           <span className={cn('badge text-[10px] mt-0.5', statusBadge)}>
                             {l.status_funil.replace(/_/g, ' ')}
                           </span>
+                          {emChoque.has(l.id) && <p className="text-[10px] font-bold text-red-500 mt-0.5">Choque de horário</p>}
                         </div>
                       </div>
                       <div className="space-y-1 text-xs text-[#6B7C93]">

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient, SupabaseClient } from '@supabase/supabase-js'
 import { createHash } from 'crypto'
+import { ehErroDeChoque } from '@/lib/agenda'
 
 // Base das rotas /api/ai/* de ESCRITA (Vitor e futuras IAs).
 // Auth: header `x-ai-key` com uma chave da tabela api_chaves (guardamos só o sha256).
@@ -42,9 +43,9 @@ const CODIGOS: Record<number, string> = {
   500: 'erro_interno',
 }
 
-export function erro(status: number, mensagem: string, headers?: Record<string, string>) {
+export function erro(status: number, mensagem: string, headers?: Record<string, string>, codigo?: string) {
   return NextResponse.json(
-    { ok: false, erro: { codigo: CODIGOS[status] ?? 'erro', mensagem } },
+    { ok: false, erro: { codigo: codigo ?? CODIGOS[status] ?? 'erro', mensagem } },
     { status, headers },
   )
 }
@@ -203,6 +204,10 @@ export async function atualizarLead(
   const { error } = await db.from('leads').update(upd).eq('id', atual.id as string)
   if (error) {
     if (ids.length) await db.from('api_auditoria').delete().in('id', ids)
+    // Trava do banco (SQL 11): outra reunião ativa do closer se sobrepõe a esta
+    if (ehErroDeChoque(error)) {
+      return { resposta: erro(409, 'Horário ocupado: o closer já tem reunião nesse horário. Ofereça outro.', undefined, 'horario_ocupado') }
+    }
     return { resposta: erro(500, 'Falha ao atualizar lead') }
   }
   return { alterados }

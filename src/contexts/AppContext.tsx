@@ -76,6 +76,7 @@ interface AppContextType {
   refreshGoogleConnection: () => Promise<void>
   leads: Lead[]
   updateLead: (id: string, updates: Partial<Lead>) => void
+  aplicarLeadDoServidor: (id: string, row: Partial<Lead>) => void
   moveLead: (id: string, newStatus: StatusFunil, extra?: Partial<Lead>) => void
   addLead: (lead: Omit<Lead, 'id' | 'data_criacao'>) => Promise<void>
   deleteLead: (id: string) => Promise<void>
@@ -466,6 +467,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     })
   }, [])
 
+  // Linha já gravada por uma rota do servidor (ex.: /api/reunioes): só reflete na tela, sem gravar de novo
+  const aplicarLeadDoServidor = useCallback((id: string, row: Partial<Lead>) => {
+    setLeads((prev) => prev.map((l) => {
+      if (l.id !== id) return l
+      const merged = { ...l, ...row }
+      merged.score_lead = calcLeadScore(merged)
+      return merged
+    }))
+  }, [])
+
   const moveLead = useCallback(
     (id: string, newStatus: StatusFunil, extra?: Partial<Lead>) => {
       setLeads((prev) =>
@@ -493,6 +504,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             ultima_interacao_em: now,
             data_primeiro_contato,
             tempo_resposta_segundos,
+            // o trigger do banco libera o horário nesses desfechos; espelha aqui
+            ...(['reuniao_realizada', 'nao_compareceu', 'declinado', 'descartado'].includes(newStatus) ? { reuniao_ativa: false } : {}),
           }
           updated.score_lead = calcLeadScore(updated)
 
@@ -523,7 +536,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
                 status_funil: newStatus,
                 ultima_interacao_em: now,
               }).eq('id', id).then(({ error: e2 }) => {
-                if (e2) console.error('[moveLead] minimal update also failed:', e2.message)
+                if (!e2) return
+                console.error('[moveLead] minimal update also failed:', e2.message)
+                if (e2.code === '23P01') {
+                  // voltou para Agendado num horário que o closer já ocupou: desfaz na tela
+                  setLeads((cur) => cur.map((x) => (x.id === id ? l : x)))
+                  alert('Não foi possível mover: o closer já tem outra reunião nesse horário. Remarque pela ficha do lead.')
+                }
               })
             }
           })
@@ -798,7 +817,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       value={{
         currentUser, login, logout,
         googleConnected, refreshGoogleConnection,
-        leads: visao.leads, updateLead, moveLead, addLead, deleteLead, transferLead,
+        leads: visao.leads, updateLead, aplicarLeadDoServidor, moveLead, addLead, deleteLead, transferLead,
         anotacoes: visao.anotacoes, addAnotacao, deleteAnotacao, updateAnotacao,
         historico: visao.historico,
         users: visao.users, addUser, updateUser, toggleUserAtivo,

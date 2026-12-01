@@ -3,6 +3,7 @@ import {
   autenticar, semPermissao, comIdempotencia, erro, ok, lerJson, dataHoraBrasilia, registrarMovimento,
   texto, atualizarLead, canalDaOrigem, ehOrigemIa, ORIGENS_IA, USUARIOS_IA,
 } from '@/lib/apiIa'
+import { conflitoDe, mensagemChoque, dataHoraCurta } from '@/lib/agenda'
 
 // PATCH /api/ai/leads/{id} — atribui closer e SDR, muda etapa (só primeiro_contato/agendado/nao_compareceu),
 // marca reunião e corrige UTM/origem. Mudanças de UTM, origem, SDR e closer vão para api_auditoria.
@@ -100,6 +101,8 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
       upd.data_reuniao = dh.data
       upd.hora_reuniao = dh.hora
       upd.reuniao_agendada = true
+      // Explícito: o trigger só ativa sozinho quando a data muda (pode ser o mesmo horário de uma reunião cancelada)
+      upd.reuniao_ativa = new Date(body.data_reuniao as string).getTime() > Date.now()
     }
 
     if (body.link_reuniao !== undefined) {
@@ -142,6 +145,21 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
       if (closerEhFila) return erro(409, 'Fila não recebe reunião: atribua um closer antes de agendar')
     }
 
+    // ── Choque de horário: mesmo closer, reuniões de 40 min sobrepostas ──
+    // Confere sempre que esta chamada marca, remarca, reativa ou troca o closer de uma reunião.
+    const dataFinal = String(upd.data_reuniao ?? lead.data_reuniao ?? '').slice(0, 10)
+    const horaFinal = String(upd.hora_reuniao ?? lead.hora_reuniao ?? '').slice(0, 5)
+    const mexeNaReuniao = body.data_reuniao !== undefined
+      || (etapaFinal === 'agendado' && novaEtapa !== null)
+      || (body.vendedor_id !== undefined && upd.vendedor_id !== lead.vendedor_id && (lead.reuniao_ativa === true || etapaFinal === 'agendado'))
+    if (mexeNaReuniao && closerFinal && dataFinal && horaFinal) {
+      const choque = await conflitoDe(db, closerFinal, dataFinal, horaFinal, params.id)
+      if (choque) {
+        const { data: c } = await db.from('users').select('nome').eq('id', closerFinal).maybeSingle()
+        return erro(409, mensagemChoque((c?.nome as string) || 'O closer', choque), undefined, 'horario_ocupado')
+      }
+    }
+
     if (novaEtapa) {
       upd.status_funil = novaEtapa
       if (lead.status_funil === 'declinado') Object.assign(upd, { motivo_perda: null, temperatura: 'frio' })
@@ -150,14 +168,20 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     const r = await atualizarLead(db, chave, `PATCH /leads/${params.id}`, lead, upd)
     if ('resposta' in r) return r.resposta
 
+    const canal = canalDaOrigem(upd.origem ?? lead.origem)
+    const quando = `${upd.data_reuniao ?? ''} ${upd.hora_reuniao ?? ''}`.trim()
     if (novaEtapa) {
-      const canal = canalDaOrigem(upd.origem ?? lead.origem)
-      const quando = `${upd.data_reuniao ?? ''} ${upd.hora_reuniao ?? ''}`.trim()
       await registrarMovimento(db, params.id, lead.status_funil, novaEtapa, canal.usuario_id,
         novaEtapa === 'agendado'
           ? (lead.status_funil === 'nao_compareceu' ? `Reunião remarcada ${canal.por} ${quando}` : `Reunião agendada ${canal.por} ${quando}`).trim()
           : novaEtapa === 'nao_compareceu' ? `Não compareceu à reunião — marcado ${canal.por}`
             : `Movido ${canal.por}`)
+    } else if (body.data_reuniao !== undefined
+      && (upd.data_reuniao !== String(lead.data_reuniao ?? '').slice(0, 10) || upd.hora_reuniao !== String(lead.hora_reuniao ?? '').slice(0, 5))) {
+      // Remarcação sem mudança de etapa também fica no histórico (de = para, como a transferência)
+      const de = lead.data_reuniao ? dataHoraCurta(String(lead.data_reuniao), String(lead.hora_reuniao ?? '')) : 'sem data'
+      await registrarMovimento(db, params.id, lead.status_funil, lead.status_funil, canal.usuario_id,
+        `Reunião remarcada ${canal.por}: de ${de} para ${dataHoraCurta(String(upd.data_reuniao), String(upd.hora_reuniao))}`)
     }
     return ok({ id: params.id, etapa: etapaFinal, alterados: r.alterados })
   })

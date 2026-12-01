@@ -65,6 +65,13 @@ export async function PATCH(req: NextRequest) {
     .maybeSingle()
 
   if (updateError) {
+    // Trava da agenda (SQL 11): o novo closer já tem reunião no horário da reunião deste lead
+    if (updateError.code === '23P01') {
+      return NextResponse.json(
+        { error: `${vendedorData.nome} já tem reunião no mesmo horário da reunião deste lead. Remarque a reunião antes de transferir.` },
+        { status: 409 },
+      )
+    }
     return NextResponse.json({ error: updateError.message }, { status: 500 })
   }
 

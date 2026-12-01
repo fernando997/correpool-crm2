@@ -362,7 +362,7 @@ export default function LeadDetailPage() {
 
 function LeadDetailContent({ lead }: { lead: Lead }) {
   const router = useRouter()
-  const { users, anotacoes, historico, alertas, resolveAlerta, updateLead, moveLead, addAnotacao, deleteAnotacao, updateAnotacao, deleteLead, transferLead, currentUser } = useApp()
+  const { users, anotacoes, historico, alertas, resolveAlerta, updateLead, aplicarLeadDoServidor, moveLead, addAnotacao, deleteAnotacao, updateAnotacao, deleteLead, transferLead, currentUser } = useApp()
 
   const [novaAnotacao, setNovaAnotacao]         = useState('')
   const [editingAnotacaoId, setEditingAnotacaoId] = useState<string | null>(null)
@@ -373,6 +373,8 @@ function LeadDetailContent({ lead }: { lead: Lead }) {
   const [showSchedule, setShowSchedule]           = useState(false)
   const [isRescheduling, setIsRescheduling]       = useState(false)
   const [scheduleForm, setScheduleForm]     = useState({ data: '', hora: '', link: '' })
+  const [scheduleErro, setScheduleErro]     = useState('')
+  const [scheduleSalvando, setScheduleSalvando] = useState(false)
   const [showDeclineModal, setShowDeclineModal]   = useState(false)
   const [showTempModal, setShowTempModal]         = useState(false)
   const [showFechadoModal, setShowFechadoModal]   = useState(false)
@@ -408,17 +410,49 @@ function LeadDetailContent({ lead }: { lead: Lead }) {
 
   const handleSaveEdit = () => { updateLead(lead.id, editForm); setEditing(false) }
 
-  const handleSchedule = async () => {
-    if (!scheduleForm.data) return
+  const fecharAgendamento = () => {
+    setShowSchedule(false)
+    setIsRescheduling(false)
+    setScheduleErro('')
+    setScheduleForm({ data: '', hora: '', link: '' })
+  }
+
+  // Sem banco (modo demo): comportamento antigo, só no estado local
+  const agendarLocal = () => {
     updateLead(lead.id, {
       reuniao_agendada: true,
       data_reuniao: scheduleForm.data,
       hora_reuniao: scheduleForm.hora,
       link_meet: scheduleForm.link || undefined,
     })
-    // Remarcar quem não compareceu volta o lead para Agendado
-    if (!isRescheduling || lead.status_funil === 'nao_compareceu') {
-      moveLead(lead.id, 'agendado')
+    if (!isRescheduling || lead.status_funil === 'nao_compareceu') moveLead(lead.id, 'agendado')
+  }
+
+  // Agendar e remarcar passam pelo servidor: o CRM recusa horário em que o closer
+  // já tem reunião (40 min), e a remarcação fica no histórico.
+  const handleSchedule = async () => {
+    if (scheduleSalvando) return
+    if (!scheduleForm.data || !scheduleForm.hora) { setScheduleErro('Informe a data e o horário.'); return }
+    setScheduleErro('')
+    setScheduleSalvando(true)
+    try {
+      const res = await fetch('/api/reunioes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          acao: 'agendar', lead_id: lead.id, usuario_id: currentUser?.id || 'u1',
+          data: scheduleForm.data, hora: scheduleForm.hora, link: scheduleForm.link,
+        }),
+      })
+      const json = await res.json().catch(() => ({}))
+      if (res.status === 503) agendarLocal()
+      else if (!res.ok) { setScheduleErro(json.erro || 'Não foi possível salvar a reunião.'); return }
+      else if (json.lead) aplicarLeadDoServidor(lead.id, json.lead)
+    } catch {
+      setScheduleErro('Sem conexão. Tente de novo.')
+      return
+    } finally {
+      setScheduleSalvando(false)
     }
 
     // Google Calendar integration
@@ -445,9 +479,20 @@ function LeadDetailContent({ lead }: { lead: Lead }) {
       }
     }
 
-    setShowSchedule(false)
-    setIsRescheduling(false)
-    setScheduleForm({ data: '', hora: '', link: '' })
+    fecharAgendamento()
+  }
+
+  const handleCancelarReuniao = async () => {
+    if (!confirm('Cancelar a reunião e liberar o horário do closer?')) return
+    const res = await fetch('/api/reunioes', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ acao: 'cancelar', lead_id: lead.id, usuario_id: currentUser?.id || 'u1' }),
+    }).catch(() => null)
+    if (res?.status === 503) { updateLead(lead.id, { reuniao_agendada: false, reuniao_ativa: false }); return }
+    const json = res ? await res.json().catch(() => ({})) : {}
+    if (!res?.ok || !json.lead) { alert('Não foi possível cancelar a reunião. Tente de novo.'); return }
+    aplicarLeadDoServidor(lead.id, json.lead)
   }
 
   const startReschedule = () => {
@@ -990,7 +1035,7 @@ function LeadDetailContent({ lead }: { lead: Lead }) {
                   : { background: '#FFFBEB', border: '1px solid #FDE68A' }}>
                   {lead.status_funil === 'nao_compareceu'
                     ? <p className="font-bold text-sm flex items-center gap-1.5" style={{ color: '#BE123C' }}><UserX size={14} /> Não compareceu</p>
-                    : <p className="font-bold text-sm" style={{ color: '#B45309' }}>Reunião Agendada</p>}
+                    : <p className="font-bold text-sm" style={{ color: '#B45309' }}>{lead.reuniao_ativa === false ? 'Última reunião (horário liberado)' : 'Reunião Agendada'}</p>}
                   <p className="text-sm text-[#374151]">
                     {formatDate(lead.data_reuniao || '')} {lead.hora_reuniao && `às ${lead.hora_reuniao}`}
                   </p>
@@ -1022,6 +1067,13 @@ function LeadDetailContent({ lead }: { lead: Lead }) {
                     onMouseLeave={(e) => e.currentTarget.style.background = '#F0F9FF'}>
                     <CalendarClock size={13} /> Reagendar Reunião
                   </button>
+                  {lead.reuniao_ativa && (
+                    <button onClick={handleCancelarReuniao}
+                      className="w-full py-2 rounded-lg text-xs font-semibold transition-colors border"
+                      style={{ background: '#FFFFFF', color: '#6B7C93', borderColor: '#E0E6ED' }}>
+                      Cancelar reunião (libera o horário)
+                    </button>
+                  )}
                 </div>
               ) : !showSchedule ? (
                 <button onClick={() => setShowSchedule(true)} className="btn-secondary w-full text-sm">
@@ -1050,12 +1102,17 @@ function LeadDetailContent({ lead }: { lead: Lead }) {
                       value={scheduleForm.link}
                       onChange={(e) => setScheduleForm({ ...scheduleForm, link: e.target.value })} />
                   </div>
+                  {scheduleErro && (
+                    <p className="text-xs font-semibold rounded-lg p-2" style={{ background: '#FFF1F2', color: '#BE123C', border: '1px solid #FECDD3' }}>
+                      {scheduleErro}
+                    </p>
+                  )}
                   <GoogleCalendarConnectCompact />
                   <div className="flex gap-2">
-                    <button onClick={() => { setShowSchedule(false); setIsRescheduling(false); setScheduleForm({ data: '', hora: '', link: '' }) }}
+                    <button onClick={fecharAgendamento}
                       className="btn-secondary flex-1 text-xs">Cancelar</button>
-                    <button onClick={handleSchedule} className="btn-success flex-1 text-xs">
-                      {isRescheduling ? 'Confirmar Reagendamento' : 'Confirmar'}
+                    <button onClick={handleSchedule} disabled={scheduleSalvando} className="btn-success flex-1 text-xs disabled:opacity-60">
+                      {scheduleSalvando ? 'Salvando…' : isRescheduling ? 'Confirmar Reagendamento' : 'Confirmar'}
                     </button>
                   </div>
                 </div>

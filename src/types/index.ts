@@ -69,6 +69,9 @@ export interface Lead {
   hora_reuniao?: string
   link_meet?: string
   reuniao_agendada: boolean
+  reuniao_ativa?: boolean       // ocupa horário do closer (independe da etapa) — mantido pelo banco (SQL 11)
+  reuniao_inicio?: string       // timestamptz derivado de data_reuniao + hora_reuniao
+  reuniao_fim?: string          // início + 40 min
   temperatura: Temperatura
   status_funil: StatusFunil
   vendedor_id: string
