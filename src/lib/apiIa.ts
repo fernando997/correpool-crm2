@@ -14,6 +14,7 @@ export type Escopo =
   | 'anotacoes:criar'
   | 'anotacoes:ler'
   | 'vendedores:listar'
+  | 'relatorios:ler'
 
 export interface Chave {
   id: string
@@ -27,7 +28,8 @@ export function getSupabaseAdmin(): SupabaseClient {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY
   if (!url || !key) throw new Error('Supabase env vars not configured')
-  return createClient(url, key)
+  // Sem cache: o Next guarda respostas de fetch e uma IA leria agenda e números velhos
+  return createClient(url, key, { global: { fetch: (u, o) => fetch(u, { ...o, cache: 'no-store' }) } })
 }
 
 export const sha256 = (s: string) => createHash('sha256').update(s).digest('hex')
