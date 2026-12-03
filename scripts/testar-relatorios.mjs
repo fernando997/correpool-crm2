@@ -74,6 +74,8 @@ try {
   await mov(l4, 'primeiro_contato', 'agendado', D, '08:30')
   const l5 = await lead('L5', { status_funil: 'contrato_enviado', valor_contrato: 12000 })
   await mov(l5, 'reuniao_realizada', 'contrato_enviado', D, '16:00')
+  // L5b: só tem estimativa em texto (faixa) → aparece como texto, nunca vira número nem entra na soma
+  await lead('L5b', { status_funil: 'contrato_enviado', data_criacao: ANTES, valor_estimado: 'De R$100 a R$200 mil' })
   await lead('L6 importado', { ...camp, importado_externo: true })
   const l7 = await lead('L7', { status_funil: 'declinado' })
   await mov(l7, 'primeiro_contato', 'declinado', D, '23:30')                    // 02:30 UTC do dia seguinte: ainda é D em Brasília
@@ -128,7 +130,10 @@ try {
   console.log('\n── Contratos enviados sem fechamento')
   r = await rel('tipo=contratos&closer=zzteste')
   const ct = r.j.dados?.contratos ?? []
-  check('só o L5, com valor e dias parados', r.s === 200 && ct.length === 1 && ct[0].lead === `${PREFIXO} L5` && ct[0].valor === 12000 && ct[0].enviado_em === D && ct[0].dias_parado > 2000, `${r.s} ${S(ct)}`)
+  check('L5 e L5b; L5 com valor e dias parados', r.s === 200 && ct.length === 2 && ct[0].lead === `${PREFIXO} L5` && ct[0].valor === 12000 && ct[0].enviado_em === D && ct[0].dias_parado > 2000, `${r.s} ${S(ct)}`)
+  const tx = (r.j.textos ?? []).join('\n')
+  check('estimativa em texto não vira número nem entra na soma', ct[1]?.valor === null && ct[1]?.estimativa === 'De R$100 a R$200 mil' && r.j.dados?.valor_total === 12000 && !tx.includes('100.200'), S({ l5b: ct[1], total: r.j.dados?.valor_total }))
+  check('texto mostra a faixa como foi escrita e diz de quantos é a soma', tx.includes('estimado: De R$100 a R$200 mil') && /R\$\s?12\.000 em 1 com valor preenchido/.test(tx), tx)
 
   console.log('\n── Campanhas')
   r = await rel(`tipo=campanhas&${q}`)

@@ -31,7 +31,7 @@ Padrão sem `periodo`: resumo = hoje; comparecimento = 7 dias; agenda = próximo
 - **resumo:** leads criados no período (sem importados) e o que mudou de etapa no período, pelo histórico: reuniões marcadas, realizadas, faltas, contratos enviados e assinados, fechados com valor, declinados; por closer e por origem. Falta corrigida para realizada conta só como realizada. Transferência de closer não conta. O closer é o atual do lead.
 - **comparecimento:** realizadas ÷ (realizadas + faltas) registradas no período, por closer e origem, mais as reuniões já passadas que continuam em "Agendado" (sem desfecho).
 - **agenda:** reuniões ativas (as que ocupam horário), com dia, hora, closer e nome do lead.
-- **contratos:** leads que estão agora em "Contrato Enviado", por closer, com nome, data do envio, dias parados e valor quando houver.
+- **contratos:** leads que estão agora em "Contrato Enviado", por closer, com nome, data do envio e dias parados. A soma usa só o valor de contrato preenchido; a estimativa é texto livre (ex.: "De R$100 a R$200 mil") e aparece como foi escrita, sem somar.
 - **campanhas:** leads criados no período por campanha e criativo, com a mesma regra do painel Marketing.
 
 ## Erros

@@ -230,18 +230,25 @@ export function contratos(leads: Linha[], envios: Mov[], users: Usuario[]): Rela
     const dia = em ? diaBrasilia(new Date(em)) : null
     return {
       closer: nome(l.vendedor_id), lead: limpo(l.nome),
-      valor: num(l.valor_contrato) || num(l.valor_estimado),
+      valor: num(l.valor_contrato) || null,
+      // valor_estimado é texto livre (ex.: "De R$100 a R$200 mil"): vai como foi escrito, nunca vira número
+      estimativa: String(l.valor_estimado ?? '').trim() ? limpo(l.valor_estimado) : null,
       enviado_em: dia, dias_parado: dia ? Math.round((Date.parse(hoje) - Date.parse(dia)) / 864e5) : null,
     }
   }).sort((a, b) => a.closer.localeCompare(b.closer) || (b.dias_parado ?? -1) - (a.dias_parado ?? -1))
 
-  const total = lista.reduce((s, c) => s + c.valor, 0)
-  const linhas = [`📄 Contratos enviados sem fechamento: ${lista.length}${total ? ` (${reais(total)})` : ''}`]
+  const comValor = lista.filter((c) => c.valor)
+  const total = comValor.reduce((s, c) => s + (c.valor ?? 0), 0)
+  const linhas = [
+    `📄 Contratos enviados sem fechamento: ${lista.length}`,
+    total ? `Valor de contrato: ${reais(total)} em ${comValor.length} com valor preenchido` : 'Valor de contrato não preenchido no CRM.',
+  ]
   let closer = ''
   for (const c of lista) {
     if (c.closer !== closer) { closer = c.closer; linhas.push('', `${closer} (${lista.filter((x) => x.closer === closer).length}):`) }
     const quando = c.enviado_em ? `enviado em ${br(c.enviado_em)}, há ${c.dias_parado} dia(s)` : 'sem data de envio no histórico'
-    linhas.push(`• ${c.lead}: ${quando}${c.valor ? ` · ${reais(c.valor)}` : ''}`)
+    const quanto = c.valor ? ` · ${reais(c.valor)}` : c.estimativa ? ` · estimado: ${c.estimativa}` : ''
+    linhas.push(`• ${c.lead}: ${quando}${quanto}`)
   }
   return { dados: { total: lista.length, valor_total: total, contratos: lista }, linhas }
 }
