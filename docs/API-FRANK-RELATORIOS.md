@@ -34,6 +34,35 @@ Padrão sem `periodo`: resumo = hoje; comparecimento = 7 dias; agenda = próximo
 - **contratos:** leads que estão agora em "Contrato Enviado", por closer, com nome, data do envio e dias parados. A soma usa só o valor de contrato preenchido; a estimativa é texto livre (ex.: "De R$100 a R$200 mil") e aparece como foi escrita, sem somar.
 - **campanhas:** leads criados no período por campanha e criativo, com a mesma regra do painel Marketing.
 
+## Consulta livre: `GET /api/ai/consulta`
+
+Para perguntas que não são um dos cinco relatórios. Mesma chave, mesma resposta (`textos` pronto + `dados`), somente leitura.
+
+| Parâmetro | Valores |
+|---|---|
+| `etapa` | uma ou várias, separadas por vírgula: `trafego_pago`, `primeiro_contato`, `followup1`, `followup2`, `followup3`, `agendado`, `nao_compareceu`, `reuniao_realizada`, `contrato_enviado`, `contrato_assinado`, `fechado`, `declinado`, `descartado` |
+| `closer` | começo do nome |
+| `origem` | ex. `whatsapp_camila`, `whatsapp_0800`, `whatsapp_marcus` |
+| `campanha`, `criativo` | trecho do nome |
+| `motivo` | `sem_interesse`, `sem_dinheiro`, `nao_respondeu`, `timing_ruim`, `lead_ruim`, `concorrente`, `locacao`, `contato_errado` |
+| `temperatura` | `frio`, `morno`, `quente`, `muito_quente`, `desqualificado` |
+| `periodo` ou `inicio`+`fim` | opcional; sem eles, todo o histórico |
+| `data` | `criacao` (padrão: leads criados no período, sem importados) ou `entrada` (quando o lead entrou na etapa; exige `etapa` e período) |
+| `parado_dias` | leads sem interação há N dias ou mais (fechados, assinados, declinados e descartados não contam) |
+| `agrupar` | `closer` (padrão), `origem`, `etapa` (padrão com `closer`), `motivo`, `campanha`, `criativo`, `temperatura` |
+| `listar` | `true` para vir a lista com nomes |
+| `limite` | tamanho da lista, 1 a 100 (padrão 30) |
+
+**Ficha de um lead:** `lead=<parte do nome, mínimo 3 letras>` ou `lead_id=<id>`, opcionalmente com `closer`. Se houver mais de um nome parecido, vem a lista com os ids. A ficha traz etapa, closer, SDR, origem, campanha, reunião, valores, últimas 8 movimentações e 5 anotações. Telefone, e-mail, CPF e CNPJ escritos no texto livre são mascarados.
+
+Parâmetro que não existe responde 400, nunca é ignorado.
+
+Exemplos:
+
+- Declinados por motivo no mês passado: `etapa=declinado&data=entrada&periodo=mes_passado&agrupar=motivo`
+- Leads do Matheus em follow-up parados há 10 dias: `etapa=followup1,followup2,followup3&closer=matheus&parado_dias=10&listar=true`
+- O que aconteceu com um lead: `lead=nome do lead`
+
 ## Erros
 
 400 parâmetro inválido (inclui closer não encontrado ou ambíguo) · 401 chave inválida · 403 chave sem permissão · 429 limite · 500 falha ao ler o CRM (nesse caso não há relatório parcial).

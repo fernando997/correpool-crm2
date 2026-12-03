@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { autenticar, erro, ok } from '@/lib/apiIa'
+import { todas, porIds, acharCloser, rodapeLeitura } from '@/lib/leituraCrm'
 import {
   TIPOS, resolverPeriodo, somaDias, inicioDoDia, emMensagens, resumo, comparecimento, agenda, contratos, campanhas,
   type Tipo, type Linha, type Mov, type Usuario, type Relatorio, type Periodo,
@@ -15,29 +16,6 @@ export const dynamic = 'force-dynamic'
 const CAMPOS_LEAD = 'id, vendedor_id, origem, status_funil, valor_fechado, valor_contrato'
 const CAMPOS_MKT = 'id, status_funil, temperatura, importado_externo, utm_campaign, utm_content, utm_source, valor_fechado, valor_contrato'
 const CAMPOS_MOV = 'id, lead_id, de_status, para_status, data'
-
-// Passa do limite de 1000 linhas do Supabase. Erro na busca nunca vira relatório pela metade.
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-async function todas(db: SupabaseClient, tabela: string, colunas: string, filtro: (q: any) => any): Promise<Linha[]> {
-  const out: Linha[] = []
-  for (let de = 0; ; de += 1000) {
-    const { data, error } = await filtro(db.from(tabela).select(colunas)).order('id').range(de, de + 999)
-    if (error) throw new Error(`${tabela}: ${error.message}`)
-    out.push(...((data ?? []) as unknown as Linha[]))
-    if (!data || data.length < 1000) return out
-  }
-}
-
-async function porIds(db: SupabaseClient, tabela: string, colunas: string, campo: string, ids: string[]): Promise<Linha[]> {
-  const lotes: string[][] = []
-  for (let i = 0; i < ids.length; i += 150) lotes.push(ids.slice(i, i + 150))
-  const out: Linha[] = []
-  for (let i = 0; i < lotes.length; i += 5) {
-    const r = await Promise.all(lotes.slice(i, i + 5).map((l) => todas(db, tabela, colunas, (q) => q.in(campo, l))))
-    r.forEach((x) => out.push(...x))
-  }
-  return out
-}
 
 async function movimentos(db: SupabaseClient, p: Periodo, etapas: string[]) {
   return (await todas(db, 'historico_movimentacoes', CAMPOS_MOV, (q) => q
@@ -98,8 +76,6 @@ async function montar(db: SupabaseClient, tipo: Tipo, p: Periodo, closerId: stri
   return campanhas(p, await criadosNoPeriodo(CAMPOS_MKT))
 }
 
-const semAcento = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim()
-
 export async function GET(req: NextRequest) {
   const auth = await autenticar(req, 'relatorios:ler')
   if ('resposta' in auth) return auth.resposta
@@ -118,21 +94,18 @@ export async function GET(req: NextRequest) {
   let closerNome: string | null = null
   const pedido = sp.get('closer')
   if (pedido) {
-    const achados = (users ?? []).filter((u) => u.tipo === 'vendedor' && semAcento(String(u.nome)).startsWith(semAcento(pedido)))
-    if (achados.length !== 1) {
-      return erro(400, achados.length ? `closer ambíguo: ${achados.map((u) => u.nome).join(', ')}` : `closer não encontrado: ${pedido}`)
-    }
-    closerId = achados[0].id as string
-    closerNome = achados[0].nome as string
+    const c = acharCloser((users ?? []) as (Usuario & { tipo?: string })[], pedido)
+    if ('erro' in c) return erro(400, c.erro)
+    closerId = c.id
+    closerNome = c.nome
   }
 
   try {
     const r = await montar(db, tipo, p, closerId, (users ?? []) as Usuario[])
     const agora = new Date()
-    const lido = agora.toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
     const linhas = [...r.linhas]
     if (closerNome) linhas.splice(1, 0, `Closer: ${closerNome}`)
-    linhas.push('', `Lido do CRM em ${lido.replace(',', ' às')}.`)
+    linhas.push('', rodapeLeitura(agora))
     return ok({
       tipo, periodo: tipo === 'contratos' ? null : p, closer: closerNome, gerado_em: agora.toISOString(),
       textos: emMensagens(linhas), dados: r.dados,
