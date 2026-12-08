@@ -761,6 +761,24 @@ function LeadDetailContent({ lead }: { lead: Lead }) {
                   <TrendingUp size={14} style={{ color: '#3B82F6' }} />
                 </div>
                 <h3 className="text-sm font-bold text-[#1F2D3D]">Origem (UTM)</h3>
+                {(() => {
+                  const faltando = ([
+                    ['utm_campaign', 'campanha'],
+                    ['utm_term', 'conjunto'],
+                    ['utm_content', 'criativo'],
+                  ] as [keyof Lead, string][]).filter(([k]) => !String(lead[k] ?? '').trim()).map(([, nome]) => nome)
+                  if (faltando.length === 0) return null
+                  return (
+                    <span
+                      data-testid="origem-pendente"
+                      className="ml-auto text-[10px] font-bold uppercase tracking-wide px-2 py-1 rounded-md"
+                      style={{ background: '#FEF3C7', color: '#92400E' }}
+                      title={`Falta: ${faltando.join(', ')}`}
+                    >
+                      Origem pendente: {faltando.join(', ')}
+                    </span>
+                  )
+                })()}
               </div>
               <div className="p-5" style={{ background: '#FFFFFF' }}>
               <div className="grid grid-cols-2 gap-3">
