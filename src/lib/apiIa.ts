@@ -171,7 +171,7 @@ export const texto = (v: unknown, max: number) => (typeof v === 'string' ? v.tri
 // Toda mudança destes campos feita por chave de IA num lead que já existe
 // vai para api_auditoria (valor anterior → novo).
 const CAMPOS_AUDITADOS = [
-  'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_anuncio', 'origem', 'sdr_id', 'vendedor_id',
+  'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'utm_anuncio', 'origem', 'sdr_id', 'vendedor_id',
 ]
 const comoTexto = (v: unknown) => (v === null || v === undefined || v === '' ? null : String(v))
 

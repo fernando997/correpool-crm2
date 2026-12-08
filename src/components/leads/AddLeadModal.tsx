@@ -19,6 +19,7 @@ export default function AddLeadModal({ onClose }: { onClose: () => void }) {
     utm_source: '',
     utm_medium: '',
     utm_campaign: '',
+    utm_term: '',
     utm_content: '',
   })
 
@@ -136,12 +137,14 @@ export default function AddLeadModal({ onClose }: { onClose: () => void }) {
           </div>
 
           <div className="pt-1 border-t border-[#E0E6ED]">
-            <p className="text-xs font-semibold text-[#6B7C93] uppercase tracking-wider mb-3">UTM Tracking</p>
+            <p className="text-xs font-semibold text-[#6B7C93] uppercase tracking-wider mb-1">Origem do lead *</p>
+            <p className="text-[11px] text-[#A0AEC0] mb-3">Obrigatória: sem ela não dá para saber qual anúncio trouxe a venda.</p>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="label block mb-1.5">utm_source</label>
+                <label className="label block mb-1.5">Fonte (utm_source) *</label>
                 <input
                   className="input"
+                  required
                   value={form.utm_source}
                   onChange={(e) => setForm({ ...form, utm_source: e.target.value })}
                   placeholder="facebook"
@@ -157,18 +160,30 @@ export default function AddLeadModal({ onClose }: { onClose: () => void }) {
                 />
               </div>
               <div>
-                <label className="label block mb-1.5">utm_campaign</label>
+                <label className="label block mb-1.5">Campanha (utm_campaign) *</label>
                 <input
                   className="input"
+                  required
                   value={form.utm_campaign}
                   onChange={(e) => setForm({ ...form, utm_campaign: e.target.value })}
                   placeholder="nome_campanha"
                 />
               </div>
               <div>
-                <label className="label block mb-1.5">utm_content</label>
+                <label className="label block mb-1.5">Conjunto (utm_term) *</label>
                 <input
                   className="input"
+                  required
+                  value={form.utm_term}
+                  onChange={(e) => setForm({ ...form, utm_term: e.target.value })}
+                  placeholder="nome_do_conjunto"
+                />
+              </div>
+              <div className="col-span-2">
+                <label className="label block mb-1.5">Criativo (utm_content) *</label>
+                <input
+                  className="input"
+                  required
                   value={form.utm_content}
                   onChange={(e) => setForm({ ...form, utm_content: e.target.value })}
                   placeholder="video_depoimento"

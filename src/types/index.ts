@@ -31,6 +31,39 @@ export type MotivoPerdaType =
   | 'locacao'
   | 'contato_errado'
 
+// Capital disponível declarado pelo lead (a Camila preenche; o time pode corrigir na tela do lead)
+export type FaixaCapital =
+  | 'ate_30k'
+  | 'de_30k_a_60k'
+  | 'de_60k_a_100k'
+  | 'de_100k_a_150k'
+  | 'acima_150k'
+  | 'nao_informado'
+
+export const FAIXA_CAPITAL_ORDER: FaixaCapital[] = [
+  'nao_informado', 'ate_30k', 'de_30k_a_60k', 'de_60k_a_100k', 'de_100k_a_150k', 'acima_150k',
+]
+
+export const FAIXA_CAPITAL_LABELS: Record<FaixaCapital, string> = {
+  nao_informado: 'Não informado',
+  ate_30k: 'Até R$ 30 mil',
+  de_30k_a_60k: 'R$ 30 a 60 mil',
+  de_60k_a_100k: 'R$ 60 a 100 mil',
+  de_100k_a_150k: 'R$ 100 a 150 mil',
+  acima_150k: 'Acima de R$ 150 mil',
+}
+
+// Quem decide a compra estava na reunião? O closer marca depois da call.
+export type DecisorPresente = 'sim' | 'nao' | 'nao_informado'
+
+export const DECISOR_PRESENTE_ORDER: DecisorPresente[] = ['nao_informado', 'sim', 'nao']
+
+export const DECISOR_PRESENTE_LABELS: Record<DecisorPresente, string> = {
+  nao_informado: 'Não informado',
+  sim: 'Sim',
+  nao: 'Não',
+}
+
 export type AlertaTipo = 'lead_parado' | 'followup_atrasado' | 'reuniao_proxima'
 
 export interface Alerta {
@@ -83,6 +116,9 @@ export interface Lead {
   utm_term?: string
   utm_anuncio?: string
   utm_posicionamento?: string
+  // qualificação
+  faixa_capital?: FaixaCapital | null
+  decisor_presente_call?: DecisorPresente | null
   // financeiro
   valor_contrato?: number
   valor_estimado?: string

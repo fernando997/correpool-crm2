@@ -5,6 +5,12 @@ node_modules/
 
 # next.js
 .next/
+.next-e2e/
+
+# testes e2e (Playwright)
+e2e/node_modules/
+e2e/test-results/
+e2e/playwright-report/
 out/
 build/
 

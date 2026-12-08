@@ -1,0 +1,12 @@
+{
+  "name": "correpool-crm2-e2e",
+  "private": true,
+  "description": "Testes e2e do CRM (Playwright). Rodam num servidor de demonstração, sem tocar no banco de produção.",
+  "scripts": {
+    "test": "playwright test",
+    "test:ui": "playwright test --headed"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2"
+  }
+}

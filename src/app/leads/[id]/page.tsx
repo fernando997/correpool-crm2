@@ -16,7 +16,9 @@ function GoogleCalendarConnectCompact() {
 import {
   FUNIL_LABELS, FUNIL_ORDER, TEMPERATURA_LABELS, TEMPERATURA_COLORS,
   MOTIVO_PERDA_LABELS, MOTIVOS_DESQUALIFICANTES,
+  FAIXA_CAPITAL_ORDER, FAIXA_CAPITAL_LABELS, DECISOR_PRESENTE_ORDER, DECISOR_PRESENTE_LABELS,
   type StatusFunil, type Temperatura, type Lead, type MotivoPerdaType,
+  type FaixaCapital, type DecisorPresente,
 } from '@/types'
 import {
   cn, formatDate, formatCurrency, formatDuration, scoreBg, scoreColor,
@@ -685,6 +687,38 @@ function LeadDetailContent({ lead }: { lead: Lead }) {
                     </p>
                   )}
                 </div>
+                <div>
+                  <label className="label block mb-1">Capital disponível</label>
+                  {editing ? (
+                    <select className="input text-sm"
+                      value={editForm.faixa_capital || 'nao_informado'}
+                      onChange={(e) => setEditForm((f) => ({ ...f, faixa_capital: e.target.value as FaixaCapital }))}>
+                      {FAIXA_CAPITAL_ORDER.map((k) => (
+                        <option key={k} value={k}>{FAIXA_CAPITAL_LABELS[k]}</option>
+                      ))}
+                    </select>
+                  ) : (
+                    <p className="text-sm font-semibold" style={{ color: lead.faixa_capital && lead.faixa_capital !== 'nao_informado' ? '#1F2D3D' : '#A0AEC0' }}>
+                      {FAIXA_CAPITAL_LABELS[lead.faixa_capital || 'nao_informado']}
+                    </p>
+                  )}
+                </div>
+                <div>
+                  <label className="label block mb-1">Decisor presente na call</label>
+                  {editing ? (
+                    <select className="input text-sm"
+                      value={editForm.decisor_presente_call || 'nao_informado'}
+                      onChange={(e) => setEditForm((f) => ({ ...f, decisor_presente_call: e.target.value as DecisorPresente }))}>
+                      {DECISOR_PRESENTE_ORDER.map((k) => (
+                        <option key={k} value={k}>{DECISOR_PRESENTE_LABELS[k]}</option>
+                      ))}
+                    </select>
+                  ) : (
+                    <p className="text-sm font-semibold" style={{ color: lead.decisor_presente_call && lead.decisor_presente_call !== 'nao_informado' ? '#1F2D3D' : '#A0AEC0' }}>
+                      {DECISOR_PRESENTE_LABELS[lead.decisor_presente_call || 'nao_informado']}
+                    </p>
+                  )}
+                </div>
                 {lead.tempo_resposta_segundos !== undefined && (
                   <div>
                     <label className="label block mb-1">Tempo de Resposta</label>
@@ -734,6 +768,7 @@ function LeadDetailContent({ lead }: { lead: Lead }) {
                   ['utm_source', 'Fonte'],
                   ['utm_medium', 'Mídia'],
                   ['utm_campaign', 'Campanha'],
+                  ['utm_term', 'Conjunto'],
                   ['utm_content', 'Criativo'],
                   ['utm_anuncio', 'Anúncio'],
                   ['utm_posicionamento', 'Posição'],
