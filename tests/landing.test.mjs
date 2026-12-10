@@ -98,3 +98,13 @@ test('só os domínios do site podem chamar', () => {
   assert.ok(!origemPermitida('https://modocorre.com.br.exemplo.com'))
   assert.ok(!origemPermitida(null))
 })
+
+test('aceita todos os formulários de cadastro das páginas A e B', async () => {
+  // lead_faturamento = cadastro antes do simulador (versão B v3)
+  for (const evento of ['lead_simulador', 'lead_video', 'lead_faturamento']) {
+    const r = repo()
+    const res = await processarLanding(corpo({ evento }), r, AGORA)
+    assert.equal(res.status, 200, evento)
+    assert.equal(r.leads.length, 1, evento)
+  }
+})

@@ -6,7 +6,7 @@ import { telCandidatos, telNorm, telValido } from './telefone.ts'
 export const ORIGEM_LANDING = 'landing_investidor'
 const SDR_LANDING = 'camila-ia' // a Camila chama quem se cadastra
 const DOMINIOS = ['https://modocorre.com.br', 'https://www.modocorre.com.br', 'https://invest.modocorre.com.br']
-const EVENTOS: Record<string, string> = { lead_simulador: 'simulador', lead_video: 'depoimento' }
+const EVENTOS: Record<string, string> = { lead_simulador: 'simulador', lead_video: 'depoimento', lead_faturamento: 'faturamento' }
 // utm_term = conjunto, utm_content = criativo (mesma convenção do resto do CRM)
 const CAMPOS_ORIGEM = [
   'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content',
