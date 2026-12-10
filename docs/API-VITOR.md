@@ -13,6 +13,7 @@ Cabeçalho `Idempotency-Key: <id único da ação>` obrigatório em POST e PATCH
 | PATCH | `/leads/{id}` | Closer, SDR, etapa (`primeiro_contato`/`agendado`/`nao_compareceu`), reunião, UTM e origem |
 | GET | `/leads/{id}/anotacoes` | Todas as anotações do lead (de qualquer autor) |
 | POST | `/leads/{id}/anotacoes` | Anotação assinada pela IA do canal do lead |
+| POST | `/leads/{id}/ref` | Código `Ref: A7K2Q` da landing page: anota na ficha e grava a origem da visita |
 | GET | `/vendedores?papel=closer` | Closers ativos `{ id, nome, fila }` |
 | GET | `/agenda?de=&ate=&vendedor_id=` | Reuniões ativas (horários ocupados) por closer |
 
@@ -59,6 +60,10 @@ Cabeçalho `Idempotency-Key: <id único da ação>` obrigatório em POST e PATCH
 → `200 { "ok": true, "total": 2, "anotacoes": [ { "id": "…", "texto": "…", "arquivo_url": null, "criado_em": "…", "autor": { "id": "…", "nome": "Hercules", "tipo": "vendedor", "ia": false } } ] }` (da mais antiga à mais nova)
 
 **POST /leads/{id}/anotacoes** → `{ "texto": "Resumo: …" }` → `201 { "ok": true, "id": "…", "criado_em": "…" }`
+
+**POST /leads/{id}/ref** → `{ "codigo": "A7K2Q" }` (o código que veio no fim da mensagem: "Ref: A7K2Q") → `200 { "ok": true, "codigo": "A7K2Q", "encontrado": true, "alterados": ["utm_source", "utm_campaign", …] }`
+- Grava uma anotação com o código e a origem da visita, e preenche na ficha `utm_source`, `utm_medium`, `utm_campaign`, `utm_term`, `utm_content`, `ad_id`, `adset_id`, `campaign_id`, `fbclid` e `gclid` que estiverem vazios (o `utm_source` "whatsapp" que a Camila põe ao criar o lead também é trocado). A origem que a ficha já tinha não muda.
+- `encontrado: false` = a página não registrou o clique; a anotação com o código é gravada assim mesmo. Precisa de `leads:escrever` e `anotacoes:criar`.
 
 **Erros** → `{ "ok": false, "erro": { "codigo": "…", "mensagem": "…" } }`
 400 dado_invalido · 401 chave_invalida · 403 sem_permissao (ex.: etapa `fechado`, campo fora da lista, listar ou excluir leads) · 404 nao_encontrado · 409 conflito ou horario_ocupado (closer já tem reunião no horário; Idempotency-Key reutilizada com outro corpo; lead já com o closer; Fila não recebe reunião; atribuição original ou SDR humano) · 429 limite_excedido (60/min, veja `Retry-After`)

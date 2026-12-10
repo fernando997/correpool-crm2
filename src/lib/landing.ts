@@ -8,7 +8,7 @@ const SDR_LANDING = 'camila-ia' // a Camila chama quem se cadastra
 const DOMINIOS = ['https://modocorre.com.br', 'https://www.modocorre.com.br', 'https://invest.modocorre.com.br']
 const EVENTOS: Record<string, string> = { lead_simulador: 'simulador', lead_video: 'depoimento', lead_faturamento: 'faturamento' }
 // utm_term = conjunto, utm_content = criativo (mesma convenção do resto do CRM)
-const CAMPOS_ORIGEM = [
+export const CAMPOS_ORIGEM = [
   'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content',
   'ad_id', 'adset_id', 'campaign_id', 'fbclid', 'gclid',
 ] as const

@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getSupabaseAdmin, registrarMovimento } from '@/lib/apiIa'
 import { origemPermitida, processarLanding, RepoLanding } from '@/lib/landing'
+import { registrarRef } from '@/lib/landingRef'
 
 // POST /api/landing — cadastro da landing page do investidor.
 // Público (a página não guarda chave), aceito só dos domínios do site.
-// Precisa do SQL 12_landing_origem.sql.
+// Evento clique_whatsapp: guarda a origem da visita com o código "Ref" do texto do WhatsApp (sem lead).
+// Precisa dos SQL 12_landing_origem.sql e 13_landing_refs.sql.
 
 export const dynamic = 'force-dynamic'
 
@@ -33,6 +35,25 @@ export async function POST(req: NextRequest) {
   } catch { /* corpo inválido cai na validação */ }
 
   const db = getSupabaseAdmin()
+
+  if ((entrada as Record<string, unknown> | null)?.evento === 'clique_whatsapp') {
+    try {
+      const r = await registrarRef(entrada, {
+        async inserir(linha) {
+          const { error } = await db.from('landing_refs').insert(linha)
+          if (!error) return 'ok'
+          if (error.code === '23505') return 'duplicado'
+          console.error('landing: falha ao guardar ref', error.message)
+          return 'erro'
+        },
+      })
+      return NextResponse.json(r.corpo, { status: r.status, headers: cors(origin) })
+    } catch (e) {
+      console.error('landing ref:', e)
+      return NextResponse.json({ ok: false, erro: 'erro interno' }, { status: 500, headers: cors(origin) })
+    }
+  }
+
   const repo: RepoLanding = {
     async buscar(candidatos) {
       const { data, error } = await db.rpc('api_lead_por_telefone', { p_candidatos: candidatos })
