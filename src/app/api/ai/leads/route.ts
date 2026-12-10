@@ -12,7 +12,10 @@ const FAIXAS = ['acima_150k', 'de_100k_a_150k', 'de_60k_a_100k', 'de_30k_a_60k',
 const PERFIS = ['novo_no_mercado', 'ja_conhece', 'locacao'] as const
 const PRIORIDADES = ['alta', 'media', 'menor'] as const
 // utm_term guarda o CONJUNTO de anúncios (campanha > conjunto > criativo)
-const UTMS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'utm_anuncio'] as const
+const UTMS = [
+  'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'utm_anuncio',
+  'ad_id', 'adset_id', 'campaign_id', 'fbclid', 'gclid', // IDs do anúncio e do clique (SQL 12)
+] as const
 
 // Etapas em que a IA ainda pode mexer no lead; daqui pra frente é com o closer
 const ETAPAS_INICIAIS = ['trafego_pago', 'primeiro_contato', 'followup1', 'followup2', 'followup3', 'declinado']

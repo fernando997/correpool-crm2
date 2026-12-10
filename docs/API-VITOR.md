@@ -27,12 +27,13 @@ Cabeçalho `Idempotency-Key: <id único da ação>` obrigatório em POST e PATCH
 - `nome` obrigatório só para criar. `faixa_capital`: acima_150k · de_100k_a_150k · de_60k_a_100k · de_30k_a_60k · ate_30k · nao_informado. A `prioridade` (alta/media/menor) é calculada pela faixa.
 - `origem`: `whatsapp_0800` (padrão), `whatsapp_camila` ou `whatsapp_marcus`. `sdr_id` (opcional): `vitor-ia` ou `camila-ia`; sem ele, vale a IA da origem.
 - UTMs aceitas: `utm_source`, `utm_medium`, `utm_campaign`, `utm_term` (o **conjunto** de anúncios), `utm_content`, `utm_anuncio`.
+- IDs aceitos (POST e PATCH): `ad_id`, `adset_id`, `campaign_id`, `fbclid`, `gclid`.
 - Em lead que já existe, UTM, origem e SDR **só preenchem campo vazio** (a atribuição original é preservada). Para corrigir, use o PATCH.
 - `perfil: "locacao"` → lead vai para **Declinados** com motivo Locação.
 - Lead declinado que volta a falar → reativado em `primeiro_contato`.
 - Lead já com o closer (reunião feita em diante) não muda de etapa; os dados são atualizados e a observação é acrescentada, nunca apagada.
 
-**PATCH /leads/{id}** — campos aceitos: `vendedor_id`, `sdr_id`, `etapa`, `data_reuniao`, `link_reuniao`, `utm_source`, `utm_campaign`, `utm_term`, `utm_content`, `utm_anuncio`, `origem`
+**PATCH /leads/{id}** — campos aceitos: `vendedor_id`, `sdr_id`, `etapa`, `data_reuniao`, `link_reuniao`, `utm_source`, `utm_medium`, `utm_campaign`, `utm_term`, `utm_content`, `utm_anuncio`, `ad_id`, `adset_id`, `campaign_id`, `fbclid`, `gclid`, `origem`
 ```json
 { "vendedor_id": "<id do closer>", "etapa": "agendado",
   "data_reuniao": "2026-10-28T14:30:00-03:00", "link_reuniao": "https://meet.google.com/abc-defg-hij" }

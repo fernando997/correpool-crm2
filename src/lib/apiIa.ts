@@ -173,6 +173,7 @@ export const texto = (v: unknown, max: number) => (typeof v === 'string' ? v.tri
 // vai para api_auditoria (valor anterior → novo).
 const CAMPOS_AUDITADOS = [
   'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'utm_anuncio', 'origem', 'sdr_id', 'vendedor_id',
+  'ad_id', 'adset_id', 'campaign_id', 'fbclid', 'gclid',
 ]
 const comoTexto = (v: unknown) => (v === null || v === undefined || v === '' ? null : String(v))
 

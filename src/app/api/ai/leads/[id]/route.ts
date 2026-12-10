@@ -18,7 +18,10 @@ const ETAPAS_EXISTENTES = [
 const ETAPAS_DO_CLOSER = ['reuniao_realizada', 'contrato_enviado', 'contrato_assinado', 'fechado']
 // Campos por permissão da chave
 const CAMPOS_ATRIBUIR = ['vendedor_id', 'sdr_id', 'etapa', 'data_reuniao', 'link_reuniao']      // leads:atribuir
-const CAMPOS_MARKETING = ['utm_source', 'utm_campaign', 'utm_term', 'utm_content', 'utm_anuncio', 'origem'] // leads:escrever (utm_term = conjunto)
+const CAMPOS_MARKETING = [ // leads:escrever (utm_term = conjunto)
+  'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'utm_anuncio', 'origem',
+  'ad_id', 'adset_id', 'campaign_id', 'fbclid', 'gclid',
+]
 const CAMPOS = [...CAMPOS_ATRIBUIR, ...CAMPOS_MARKETING]
 
 export async function DELETE() {
