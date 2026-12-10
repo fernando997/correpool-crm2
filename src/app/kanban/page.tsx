@@ -354,7 +354,7 @@ const LeadCard = memo(function LeadCard({
             {lead.data_reuniao.split('-').reverse().join('/')} {lead.hora_reuniao || ''}
           </div>
         )}
-        {lead.tempo_resposta_segundos !== undefined && (
+        {lead.tempo_resposta_segundos != null && (
           <div className={cn(
             'flex items-center gap-1.5 text-[11px]',
             lead.tempo_resposta_segundos < 600 ? 'text-emerald-400' : 'text-[#A0AEC0]'

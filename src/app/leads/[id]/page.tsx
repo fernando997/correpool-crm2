@@ -719,7 +719,7 @@ function LeadDetailContent({ lead }: { lead: Lead }) {
                     </p>
                   )}
                 </div>
-                {lead.tempo_resposta_segundos !== undefined && (
+                {lead.tempo_resposta_segundos != null && (
                   <div>
                     <label className="label block mb-1">Tempo de Resposta</label>
                     <p className="text-sm font-semibold" style={{
