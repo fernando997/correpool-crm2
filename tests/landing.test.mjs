@@ -1,0 +1,100 @@
+// Recebimento do lead da landing page. Uso: node --test tests/
+// Roda com um repositório em memória: não toca no banco.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { processarLanding, origemPermitida } from '../src/lib/landing.ts'
+
+const corpo = (extra = {}) => ({
+  evento: 'lead_simulador', versao: 'B', nome: 'Maria Teste', telefone: '15999998888', faixa: 'R$ 150 a 300 mil',
+  pagina: 'https://modocorre.com.br/pagina-inicial/', utm_source: 'meta', utm_medium: 'cpc', utm_campaign: 'camp',
+  utm_term: 'conj', utm_content: 'criativo', ad_id: '111', adset_id: '222', campaign_id: '333', fbclid: 'abc', gclid: 'xyz', ...extra,
+})
+
+function repo(leads = []) {
+  const movimentos = []
+  return {
+    leads, movimentos,
+    async buscar(candidatos) {
+      return leads.find((l) => candidatos.includes('55' + l.telefone.replace(/\D/g, '').replace(/^55/, ''))) ?? null
+    },
+    async inserir(lead) {
+      if (leads.some((l) => l.id === lead.id)) return 'duplicado'
+      leads.push({ ...lead }); return 'ok'
+    },
+    async atualizar(id, upd) { Object.assign(leads.find((l) => l.id === id), upd); return true },
+    async movimento(...m) { movimentos.push(m) },
+  }
+}
+const AGORA = new Date('2026-12-10T15:00:00Z')
+
+test('cria o lead com nome, telefone, origem e IDs do anúncio', async () => {
+  const r = repo()
+  const res = await processarLanding(corpo(), r, AGORA)
+  assert.equal(res.status, 200)
+  assert.equal(res.acao, 'criado')
+  assert.deepEqual(res.corpo, { ok: true }, 'a resposta pública não revela nada do CRM')
+  const l = r.leads[0]
+  assert.equal(l.nome, 'Maria Teste')
+  assert.equal(l.telefone, '+5515999998888')
+  assert.equal(l.origem, 'landing_investidor')
+  assert.equal(l.status_funil, 'trafego_pago')
+  assert.equal(l.vendedor_id, null)
+  assert.deepEqual(
+    [l.utm_source, l.utm_medium, l.utm_campaign, l.utm_term, l.utm_content, l.ad_id, l.adset_id, l.campaign_id, l.fbclid, l.gclid],
+    ['meta', 'cpc', 'camp', 'conj', 'criativo', '111', '222', '333', 'abc', 'xyz'])
+  assert.match(l.observacao, /R\$ 150 a 300 mil/)
+  assert.match(l.observacao, /versão B/)
+  assert.equal(l.faixa_capital, undefined, 'a faixa da página não é uma faixa do CRM')
+  assert.equal(r.movimentos.length, 1)
+})
+
+test('mesmo telefone não duplica e não troca a origem original', async () => {
+  const r = repo([{ id: 'a', nome: 'Maria', telefone: '+551599998888', status_funil: 'agendado', observacao: 'nota do time', utm_campaign: 'antiga', origem: 'whatsapp_camila' }])
+  const res = await processarLanding(corpo(), r, AGORA)
+  assert.equal(res.acao, 'atualizado')
+  assert.equal(r.leads.length, 1)
+  const l = r.leads[0]
+  assert.equal(l.utm_campaign, 'antiga')
+  assert.equal(l.origem, 'whatsapp_camila')
+  assert.equal(l.nome, 'Maria')
+  assert.equal(l.status_funil, 'agendado')
+  assert.equal(l.ad_id, '111', 'preenche o que estava vazio')
+  assert.match(l.observacao, /^nota do time\n\n\[Landing\]/)
+})
+
+test('reenvio do mesmo formulário não repete a observação', async () => {
+  const r = repo()
+  await processarLanding(corpo(), r, AGORA)
+  await processarLanding(corpo(), r, AGORA)
+  assert.equal(r.leads.length, 1)
+  assert.equal(r.leads[0].observacao.match(/\[Landing\]/g).length, 1)
+})
+
+test('dois envios ao mesmo tempo viram um lead só', async () => {
+  const r = repo()
+  const res = await Promise.all([processarLanding(corpo(), r, AGORA), processarLanding(corpo(), r, AGORA)])
+  assert.equal(r.leads.length, 1)
+  assert.deepEqual(res.map((x) => x.status), [200, 200])
+})
+
+test('recusa sem nome, sem telefone brasileiro ou com evento que não é cadastro', async () => {
+  for (const ruim of [{ nome: ' ' }, { telefone: '123' }, { evento: 'clique_whatsapp' }]) {
+    const r = repo()
+    const res = await processarLanding(corpo(ruim), r, AGORA)
+    assert.equal(res.status, 400, JSON.stringify(ruim))
+    assert.equal(r.leads.length, 0)
+  }
+})
+
+test('falha do banco responde 500', async () => {
+  const r = repo()
+  r.inserir = async () => 'erro'
+  assert.equal((await processarLanding(corpo(), r, AGORA)).status, 500)
+})
+
+test('só os domínios do site podem chamar', () => {
+  assert.ok(origemPermitida('https://modocorre.com.br'))
+  assert.ok(origemPermitida('https://invest.modocorre.com.br'))
+  assert.ok(!origemPermitida('https://modocorre.com.br.exemplo.com'))
+  assert.ok(!origemPermitida(null))
+})

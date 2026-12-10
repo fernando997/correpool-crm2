@@ -116,6 +116,12 @@ export interface Lead {
   utm_term?: string
   utm_anuncio?: string
   utm_posicionamento?: string
+  origem?: string
+  ad_id?: string
+  adset_id?: string
+  campaign_id?: string
+  fbclid?: string
+  gclid?: string
   // qualificação
   faixa_capital?: FaixaCapital | null
   decisor_presente_call?: DecisorPresente | null

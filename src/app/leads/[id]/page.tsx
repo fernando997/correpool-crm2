@@ -790,12 +790,17 @@ function LeadDetailContent({ lead }: { lead: Lead }) {
                   ['utm_content', 'Criativo'],
                   ['utm_anuncio', 'Anúncio'],
                   ['utm_posicionamento', 'Posição'],
+                  ['campaign_id', 'ID da campanha'],
+                  ['adset_id', 'ID do conjunto'],
+                  ['ad_id', 'ID do anúncio'],
+                  ['gclid', 'Clique Google'],
+                  ['fbclid', 'Clique Meta'],
                 ] as [keyof Lead, string][]).map(([key, label]) => {
                   const val = lead[key]
                   return (
                     <div key={key} className="rounded-lg px-3 py-2.5" style={{ background: '#F5F7FA', border: '1px solid #E0E6ED' }}>
                       <p className="text-[9px] font-bold uppercase tracking-widest text-[#A0AEC0] mb-0.5">{label}</p>
-                      <p className="text-xs font-semibold" style={{ color: val ? '#1F2D3D' : '#A0AEC0' }}>
+                      <p className="text-xs font-semibold break-all" style={{ color: val ? '#1F2D3D' : '#A0AEC0' }}>
                         {val ? String(val) : '—'}
                       </p>
                     </div>
