@@ -20,6 +20,13 @@ const PERFIS = {
     escopos: ['relatorios:ler'],
     limite_por_minuto: 60,
   },
+  // Isabela: mesma leitura do Frank (relatórios e consulta), com chave própria
+  isabela: {
+    nome: 'isabela',
+    usuario_id: null,
+    escopos: ['relatorios:ler'],
+    limite_por_minuto: 60,
+  },
 }
 
 const perfil = PERFIS[process.argv[2]]

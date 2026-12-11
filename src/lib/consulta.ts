@@ -44,6 +44,11 @@ export function diasSemInteracao(l: Linha, agora = Date.now()) {
 export const estaParado = (l: Linha, minimo: number) =>
   !ENCERRADAS.includes(String(l.status_funil)) && diasSemInteracao(l) >= minimo
 
+const reuniaoTxt = (r: unknown) => {
+  const x = r as { data: string; hora: string } | null
+  return x ? ` · reunião ${br(x.data)}${x.hora ? ` ${x.hora}` : ''}` : ''
+}
+
 // ── Filtros, totais e lista ──────────────────────────────────
 export interface Filtros {
   etapas: string[] | null
@@ -93,10 +98,14 @@ export function consulta(f: Filtros, leads: Linha[], users: Usuario[], entradaEm
       id: l.id, lead: nomeLead(l), etapa: etapaTxt(l.status_funil), closer: closer(l.vendedor_id),
       origem: l.origem ?? null, criado_em: l.data_criacao ?? null, dias_sem_interacao: diasSemInteracao(l),
       motivo: l.motivo_perda ? motivoTxt(l.motivo_perda) : null,
+      campanha: curto(l.utm_campaign, 70) || null, criativo: curto(l.utm_content, 70) || null,
+      reuniao: l.data_reuniao
+        ? { data: String(l.data_reuniao).slice(0, 10), hora: String(l.hora_reuniao ?? '').slice(0, 5), ativa: l.reuniao_ativa === true }
+        : null,
     }))
     linhas.push('', ordem.length > lista.length ? `Leads (Mostrando ${lista.length} de ${ordem.length}):` : 'Leads:')
     for (const x of lista) {
-      linhas.push(`• ${x.lead} · ${x.etapa} · ${x.closer} · há ${x.dias_sem_interacao} dia(s) sem interação${x.motivo ? ` · ${x.motivo}` : ''}`)
+      linhas.push(`• ${x.lead} · ${x.etapa} · ${x.closer} · há ${x.dias_sem_interacao} dia(s) sem interação${x.motivo ? ` · ${x.motivo}` : ''}${reuniaoTxt(x.reuniao)}`)
     }
   }
   return { dados: { total: leads.length, agrupado_por: f.agrupar, grupos, ...(lista ? { lista } : {}) }, linhas }

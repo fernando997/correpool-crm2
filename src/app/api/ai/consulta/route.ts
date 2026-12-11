@@ -17,8 +17,8 @@ export const dynamic = 'force-dynamic'
 
 const DE_FILTRO = ['etapa', 'closer', 'origem', 'campanha', 'criativo', 'motivo', 'temperatura', 'periodo', 'inicio', 'fim', 'data', 'parado_dias', 'agrupar', 'listar', 'limite']
 const DE_FICHA = ['lead', 'lead_id', 'closer']
-const CAMPOS = 'id, nome, status_funil, vendedor_id, origem, utm_campaign, utm_content, temperatura, motivo_perda, data_criacao, ultima_interacao_em, importado_externo'
-const CAMPOS_FICHA = `${CAMPOS}, sdr_id, data_reuniao, hora_reuniao, reuniao_ativa, valor_contrato, valor_fechado, valor_estimado`
+const CAMPOS = 'id, nome, status_funil, vendedor_id, origem, utm_campaign, utm_content, temperatura, motivo_perda, data_criacao, ultima_interacao_em, importado_externo, data_reuniao, hora_reuniao, reuniao_ativa'
+const CAMPOS_FICHA = `${CAMPOS}, sdr_id, valor_contrato, valor_fechado, valor_estimado`
 
 // % e _ são curingas do ILIKE: o texto pedido tem que casar ao pé da letra
 const literal = (s: string) => s.replace(/[\\%_]/g, (c) => `\\${c}`)

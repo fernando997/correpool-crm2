@@ -2,7 +2,7 @@
 
 `GET https://www.crmmodocorre.com.br/api/ai/relatorio`
 
-- Header `x-ai-key`: a chave **do Frank** (escopo `relatorios:ler`). Não é a chave da Camila nem a do `/analise`.
+- Header `x-ai-key`: a chave **do Frank** ou **da Isabela** (escopo `relatorios:ler`; cada uma tem a sua). Não é a chave da Camila nem a do `/analise`.
 - Somente leitura. Não precisa de `Idempotency-Key`. Limite: 60 por minuto.
 - Nunca devolve telefone nem e-mail.
 
@@ -50,7 +50,7 @@ Para perguntas que não são um dos cinco relatórios. Mesma chave, mesma respos
 | `data` | `criacao` (padrão: leads criados no período, sem importados) ou `entrada` (quando o lead entrou na etapa; exige `etapa` e período) |
 | `parado_dias` | leads sem interação há N dias ou mais (fechados, assinados, declinados e descartados não contam) |
 | `agrupar` | `closer` (padrão), `origem`, `etapa` (padrão com `closer`), `motivo`, `campanha`, `criativo`, `temperatura` |
-| `listar` | `true` para vir a lista com nomes |
+| `listar` | `true` para vir a lista com nomes, etapa, closer, origem, campanha, criativo e data da reunião (quando há) |
 | `limite` | tamanho da lista, 1 a 100 (padrão 30) |
 
 **Ficha de um lead:** `lead=<parte do nome, mínimo 3 letras>` ou `lead_id=<id>`, opcionalmente com `closer`. Se houver mais de um nome parecido, vem a lista com os ids. A ficha traz etapa, closer, SDR, origem, campanha, reunião, valores, últimas 8 movimentações e 5 anotações. Telefone, e-mail, CPF e CNPJ escritos no texto livre são mascarados.
