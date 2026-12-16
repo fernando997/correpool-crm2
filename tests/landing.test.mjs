@@ -44,8 +44,34 @@ test('cria o lead com nome, telefone, origem e IDs do anúncio', async () => {
     ['meta', 'cpc', 'camp', 'conj', 'criativo', '111', '222', '333', 'abc', 'xyz'])
   assert.match(l.observacao, /R\$ 150 a 300 mil/)
   assert.match(l.observacao, /versão B/)
-  assert.equal(l.faixa_capital, undefined, 'a faixa da página não é uma faixa do CRM')
+  assert.equal(l.faixa_capital, 'de_150k_a_300k')
+  assert.equal(l.prioridade, 'alta')
   assert.equal(r.movimentos.length, 1)
+})
+
+test('grava a faixa do CRM para cada texto das páginas A e B', async () => {
+  const esperado = {
+    'Até R$ 150 mil': undefined,
+    'R$ 150 a 300 mil': 'de_150k_a_300k', 'De R$ 150 a 300 mil': 'de_150k_a_300k',
+    'R$ 300 a 500 mil': 'de_300k_a_500k', 'De R$ 300 a 500 mil': 'de_300k_a_500k',
+    'Acima de R$ 500 mil': 'acima_500k', 'Acima de R$ 600 mil': 'acima_500k',
+    'R$ 300 a 600 mil': 'acima_150k', 'De R$ 300 a 600 mil': 'acima_150k',
+  }
+  for (const [faixa, doCrm] of Object.entries(esperado)) {
+    const r = repo()
+    await processarLanding(corpo({ faixa }), r, AGORA)
+    assert.equal(r.leads[0].faixa_capital, doCrm, faixa)
+  }
+})
+
+test('não troca a faixa que a ficha já tinha, e preenche a que estava como não informada', async () => {
+  const ficha = (faixa_capital) => ({ id: 'a', nome: 'Maria', telefone: '+551599998888', status_funil: 'agendado', observacao: '', faixa_capital })
+  const comFaixa = repo([ficha('de_100k_a_150k')])
+  await processarLanding(corpo(), comFaixa, AGORA)
+  assert.equal(comFaixa.leads[0].faixa_capital, 'de_100k_a_150k')
+  const semFaixa = repo([ficha('nao_informado')])
+  await processarLanding(corpo(), semFaixa, AGORA)
+  assert.equal(semFaixa.leads[0].faixa_capital, 'de_150k_a_300k')
 })
 
 test('mesmo telefone não duplica e não troca a origem original', async () => {

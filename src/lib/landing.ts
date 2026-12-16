@@ -11,6 +11,7 @@ const EVENTOS: Record<string, string> = { lead_simulador: 'simulador', lead_vide
 export const CAMPOS_ORIGEM = [
   'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content',
   'ad_id', 'adset_id', 'campaign_id', 'fbclid', 'gclid',
+  'wbraid', 'gbraid', // o Google manda no lugar do gclid em parte dos cliques de iPhone (SQL 14)
 ] as const
 
 type Lead = Record<string, unknown>
@@ -33,6 +34,15 @@ export const origemPermitida = (origin: string | null): origin is string => !!or
 const texto = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '')
 const falha = (status: number, erro: string): Resultado => ({ status, corpo: { ok: false, erro } })
 const feito = (acao: 'criado' | 'atualizado'): Resultado => ({ status: 200, corpo: { ok: true }, acao })
+
+// Texto da faixa nas páginas A e B → faixa do CRM. "Até R$ 150 mil" junta quatro faixas e fica sem.
+export function faixaDaPagina(faixa: string): string | undefined {
+  if (/150\s*a\s*300/.test(faixa)) return 'de_150k_a_300k'
+  if (/300\s*a\s*500/.test(faixa)) return 'de_300k_a_500k'
+  if (/acima.*\b(500|600)\s*mil/i.test(faixa)) return 'acima_500k'
+  if (/300\s*a\s*600/.test(faixa)) return 'acima_150k' // página A: passa por cima do corte de 500 mil
+  return undefined
+}
 
 // Mesmo telefone no mesmo dia → mesmo id: dois envios simultâneos não viram dois leads
 function idDoLead(telefone: string, dia: string) {
@@ -61,6 +71,8 @@ export async function processarLanding(entrada: unknown, repo: RepoLanding, agor
   ].filter(Boolean).join(' · ')
   const nota = `[Landing] ${detalhes}`
   const iso = agora.toISOString()
+  const faixa = faixaDaPagina(texto(c.faixa, 60))
+  const capital: Lead = faixa ? { faixa_capital: faixa, prioridade: 'alta' } : {}
 
   // Telefone já no CRM: só preenche o que está vazio e acrescenta a observação
   const completar = async (atual: Lead): Promise<Resultado> => {
@@ -68,6 +80,7 @@ export async function processarLanding(entrada: unknown, repo: RepoLanding, agor
     for (const [k, v] of Object.entries({ ...origem, origem: ORIGEM_LANDING, sdr_id: SDR_LANDING })) {
       if (!atual[k]) upd[k] = v
     }
+    if (!atual.faixa_capital || atual.faixa_capital === 'nao_informado') Object.assign(upd, capital)
     const anterior = (atual.observacao as string) || ''
     if (!anterior.includes(nota)) upd.observacao = anterior ? `${anterior}\n\n${nota}` : nota
     return (await repo.atualizar(atual.id as string, upd)) ? feito('atualizado') : falha(500, 'falha ao gravar')
@@ -94,6 +107,7 @@ export async function processarLanding(entrada: unknown, repo: RepoLanding, agor
     origem: ORIGEM_LANDING,
     criado_por: 'landing',
     ultima_interacao_em: iso,
+    ...capital,
     ...origem,
   }
   const gravou = await repo.inserir(lead)

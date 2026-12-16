@@ -8,7 +8,7 @@ import {
 // POST /api/ai/leads — cria ou atualiza o lead pelo telefone (upsert).
 // GET  /api/ai/leads — listagem NÃO é permitida para chaves de IA (403).
 
-const FAIXAS = ['acima_150k', 'de_100k_a_150k', 'de_60k_a_100k', 'de_30k_a_60k', 'ate_30k', 'nao_informado'] as const
+const FAIXAS = ['acima_500k', 'de_300k_a_500k', 'de_150k_a_300k', 'acima_150k', 'de_100k_a_150k', 'de_60k_a_100k', 'de_30k_a_60k', 'ate_30k', 'nao_informado'] as const
 const PERFIS = ['novo_no_mercado', 'ja_conhece', 'locacao'] as const
 const PRIORIDADES = ['alta', 'media', 'menor'] as const
 // utm_term guarda o CONJUNTO de anúncios (campanha > conjunto > criativo)
@@ -20,8 +20,9 @@ const UTMS = [
 // Etapas em que a IA ainda pode mexer no lead; daqui pra frente é com o closer
 const ETAPAS_INICIAIS = ['trafego_pago', 'primeiro_contato', 'followup1', 'followup2', 'followup3', 'declinado']
 
+const FAIXAS_ALTAS = ['acima_500k', 'de_300k_a_500k', 'de_150k_a_300k', 'acima_150k', 'de_100k_a_150k']
 const prioridadeDaFaixa = (f: string) =>
-  f === 'acima_150k' || f === 'de_100k_a_150k' ? 'alta' : f === 'de_60k_a_100k' ? 'media' : 'menor'
+  FAIXAS_ALTAS.includes(f) ? 'alta' : f === 'de_60k_a_100k' ? 'media' : 'menor'
 
 export async function GET() {
   return erro(403, 'Listagem de leads não é permitida para chaves de IA. Use /api/ai/leads/busca?telefone=')

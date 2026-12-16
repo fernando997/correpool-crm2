@@ -38,10 +38,14 @@ export type FaixaCapital =
   | 'de_60k_a_100k'
   | 'de_100k_a_150k'
   | 'acima_150k'
+  | 'de_150k_a_300k'
+  | 'de_300k_a_500k'
+  | 'acima_500k'
   | 'nao_informado'
 
 export const FAIXA_CAPITAL_ORDER: FaixaCapital[] = [
   'nao_informado', 'ate_30k', 'de_30k_a_60k', 'de_60k_a_100k', 'de_100k_a_150k', 'acima_150k',
+  'de_150k_a_300k', 'de_300k_a_500k', 'acima_500k',
 ]
 
 export const FAIXA_CAPITAL_LABELS: Record<FaixaCapital, string> = {
@@ -51,6 +55,9 @@ export const FAIXA_CAPITAL_LABELS: Record<FaixaCapital, string> = {
   de_60k_a_100k: 'R$ 60 a 100 mil',
   de_100k_a_150k: 'R$ 100 a 150 mil',
   acima_150k: 'Acima de R$ 150 mil',
+  de_150k_a_300k: 'R$ 150 a 300 mil',
+  de_300k_a_500k: 'R$ 300 a 500 mil',
+  acima_500k: 'Acima de R$ 500 mil',
 }
 
 // Quem decide a compra estava na reunião? O closer marca depois da call.
