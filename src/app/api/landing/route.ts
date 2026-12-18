@@ -1,11 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getSupabaseAdmin, registrarMovimento } from '@/lib/apiIa'
+import { avisarCamila } from '@/lib/avisoCamila'
 import { origemPermitida, processarLanding, RepoLanding } from '@/lib/landing'
 import { registrarRef } from '@/lib/landingRef'
 
 // POST /api/landing — cadastro da landing page do investidor.
 // Público (a página não guarda chave), aceito só dos domínios do site.
 // Evento clique_whatsapp: guarda a origem da visita com o código "Ref" do texto do WhatsApp (sem lead).
+// Cadastro do simulador avisa a Camila na hora (src/lib/avisoCamila.ts), se o aviso estiver configurado.
 // Precisa dos SQL 12_landing_origem.sql e 13_landing_refs.sql.
 
 export const dynamic = 'force-dynamic'
@@ -77,6 +79,8 @@ export async function POST(req: NextRequest) {
 
   try {
     const r = await processarLanding(entrada, repo)
+    // Antes de responder: na Vercel a função pode parar logo depois da resposta. A página não espera por ela.
+    if (r.aviso) await avisarCamila(r.aviso, { url: process.env.CAMILA_WEBHOOK_URL, segredo: process.env.CAMILA_WEBHOOK_SECRET })
     return NextResponse.json(r.corpo, { status: r.status, headers: cors(origin) })
   } catch (e) {
     console.error('landing:', e)

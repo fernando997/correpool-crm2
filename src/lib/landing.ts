@@ -1,9 +1,11 @@
 // Cadastro vindo da landing page do investidor (POST /api/landing).
 // A página não tem chave: quem fala com o banco é o servidor.
 import { createHash } from 'node:crypto'
+import type { AvisoLanding } from './avisoCamila.ts'
 import { telCandidatos, telNorm, telValido } from './telefone.ts'
 
 export const ORIGEM_LANDING = 'landing_investidor'
+export const ORIGEM_GOOGLE = 'google_landing_b' // Google na página B, para comparar com a Meta (Pablo, 17/12/2026)
 const SDR_LANDING = 'camila-ia' // a Camila chama quem se cadastra
 const DOMINIOS = ['https://modocorre.com.br', 'https://www.modocorre.com.br', 'https://invest.modocorre.com.br']
 const EVENTOS: Record<string, string> = { lead_simulador: 'simulador', lead_video: 'depoimento', lead_faturamento: 'faturamento' }
@@ -27,13 +29,14 @@ export interface Resultado {
   status: number
   corpo: { ok: boolean; erro?: string } // vai para o navegador: nada do CRM aqui
   acao?: 'criado' | 'atualizado'
+  aviso?: AvisoLanding // cadastro novo para a Camila chamar; a rota manda, o navegador não vê
 }
 
 export const origemPermitida = (origin: string | null): origin is string => !!origin && DOMINIOS.includes(origin)
 
 const texto = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '')
 const falha = (status: number, erro: string): Resultado => ({ status, corpo: { ok: false, erro } })
-const feito = (acao: 'criado' | 'atualizado'): Resultado => ({ status: 200, corpo: { ok: true }, acao })
+const feito = (acao: 'criado' | 'atualizado', aviso?: AvisoLanding): Resultado => ({ status: 200, corpo: { ok: true }, acao, aviso })
 
 // Texto da faixa nas páginas A e B → faixa do CRM. "Até R$ 150 mil" junta quatro faixas e fica sem.
 export function faixaDaPagina(faixa: string): string | undefined {
@@ -64,6 +67,11 @@ export async function processarLanding(entrada: unknown, repo: RepoLanding, agor
     const v = texto(c[k], 500)
     if (v) origem[k] = v
   }
+  // A UTM manda; sem ela, o código do clique prova que veio do Google
+  const doGoogle = origem.utm_source
+    ? origem.utm_source.toLowerCase() === 'google'
+    : !!(origem.gclid || origem.wbraid || origem.gbraid)
+  const origemLead = doGoogle && texto(c.versao, 5) === 'B' ? ORIGEM_GOOGLE : ORIGEM_LANDING
   const detalhes = [
     texto(c.faixa, 60) && `Faixa informada: ${texto(c.faixa, 60)}`,
     `formulário: ${formulario}`,
@@ -73,17 +81,23 @@ export async function processarLanding(entrada: unknown, repo: RepoLanding, agor
   const iso = agora.toISOString()
   const faixa = faixaDaPagina(texto(c.faixa, 60))
   const capital: Lead = faixa ? { faixa_capital: faixa, prioridade: 'alta' } : {}
+  // Só o cadastro do simulador: no do vídeo a própria pessoa abre o WhatsApp da Camila
+  const aviso: AvisoLanding | undefined = formulario === 'faturamento' ? {
+    evento: 'lead_faturamento', nome, telefone: '+' + telNorm(telefone), faixa_capital: faixa ?? null,
+    utm_source: doGoogle ? 'google' : origem.utm_source ?? null, utm_term: origem.utm_term ?? null,
+  } : undefined
 
   // Telefone já no CRM: só preenche o que está vazio e acrescenta a observação
   const completar = async (atual: Lead): Promise<Resultado> => {
     const upd: Lead = { ultima_interacao_em: iso }
-    for (const [k, v] of Object.entries({ ...origem, origem: ORIGEM_LANDING, sdr_id: SDR_LANDING })) {
+    for (const [k, v] of Object.entries({ ...origem, origem: origemLead, sdr_id: SDR_LANDING })) {
       if (!atual[k]) upd[k] = v
     }
     if (!atual.faixa_capital || atual.faixa_capital === 'nao_informado') Object.assign(upd, capital)
     const anterior = (atual.observacao as string) || ''
-    if (!anterior.includes(nota)) upd.observacao = anterior ? `${anterior}\n\n${nota}` : nota
-    return (await repo.atualizar(atual.id as string, upd)) ? feito('atualizado') : falha(500, 'falha ao gravar')
+    const reenvio = anterior.includes(nota) // clique duplo ou volta à página: não avisa de novo
+    if (!reenvio) upd.observacao = anterior ? `${anterior}\n\n${nota}` : nota
+    return (await repo.atualizar(atual.id as string, upd)) ? feito('atualizado', reenvio ? undefined : aviso) : falha(500, 'falha ao gravar')
   }
 
   const candidatos = telCandidatos(telefone)
@@ -104,7 +118,7 @@ export async function processarLanding(entrada: unknown, repo: RepoLanding, agor
     status_funil: 'trafego_pago',
     vendedor_id: null,
     sdr_id: SDR_LANDING,
-    origem: ORIGEM_LANDING,
+    origem: origemLead,
     criado_por: 'landing',
     ultima_interacao_em: iso,
     ...capital,
@@ -117,5 +131,5 @@ export async function processarLanding(entrada: unknown, repo: RepoLanding, agor
   }
   if (gravou === 'erro') return falha(500, 'falha ao gravar')
   await repo.movimento(lead.id as string, null, 'trafego_pago', SDR_LANDING, 'Lead cadastrado pela landing page')
-  return feito('criado')
+  return feito('criado', aviso)
 }

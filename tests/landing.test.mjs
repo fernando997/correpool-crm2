@@ -134,3 +134,53 @@ test('aceita todos os formulários de cadastro das páginas A e B', async () => 
     assert.equal(r.leads.length, 1, evento)
   }
 })
+
+test('visita do Google na página B grava a origem google_landing_b', async () => {
+  const origemDe = async (extra) => { const r = repo(); await processarLanding(corpo(extra), r, AGORA); return r.leads[0].origem }
+  assert.equal(await origemDe({ utm_source: 'google' }), 'google_landing_b')
+  assert.equal(await origemDe({ utm_source: 'Google' }), 'google_landing_b')
+  assert.equal(await origemDe({ utm_source: '', gclid: '', wbraid: 'w1' }), 'google_landing_b', 'só com o código do clique')
+  assert.equal(await origemDe({ utm_source: 'meta', gclid: 'xyz' }), 'landing_investidor', 'a UTM vale mais que um gclid antigo')
+  assert.equal(await origemDe({ utm_source: 'google', versao: 'A' }), 'landing_investidor')
+  assert.equal(await origemDe({ utm_source: '', gclid: '' }), 'landing_investidor')
+})
+
+test('cadastro do simulador devolve o aviso para a Camila, sem aparecer na resposta pública', async () => {
+  const res = await processarLanding(corpo({ evento: 'lead_faturamento', utm_source: 'google' }), repo(), AGORA)
+  assert.deepEqual(res.aviso, {
+    evento: 'lead_faturamento', nome: 'Maria Teste', telefone: '+5515999998888',
+    faixa_capital: 'de_150k_a_300k', utm_source: 'google', utm_term: 'conj',
+  })
+  assert.deepEqual(res.corpo, { ok: true })
+})
+
+test('aviso sem faixa quando a página manda "Até R$ 150 mil": a Camila pergunta', async () => {
+  const res = await processarLanding(corpo({ evento: 'lead_faturamento', faixa: 'Até R$ 150 mil' }), repo(), AGORA)
+  assert.equal(res.aviso.faixa_capital, null)
+})
+
+test('só o cadastro do simulador avisa: no vídeo a pessoa já vai para o WhatsApp', async () => {
+  for (const evento of ['lead_video', 'lead_simulador']) {
+    assert.equal((await processarLanding(corpo({ evento }), repo(), AGORA)).aviso, undefined, evento)
+  }
+})
+
+test('reenvio ou clique duplo avisa uma vez só', async () => {
+  const c = corpo({ evento: 'lead_faturamento' })
+  const r = repo()
+  const tres = [...await Promise.all([processarLanding(c, r, AGORA), processarLanding(c, r, AGORA)]), await processarLanding(c, r, AGORA)]
+  assert.equal(tres.filter((x) => x.aviso).length, 1)
+})
+
+test('quem já tinha ficha e se cadastra na página também gera aviso', async () => {
+  const r = repo([{ id: 'a', nome: 'Maria', telefone: '+551599998888', status_funil: 'trafego_pago', observacao: '' }])
+  const res = await processarLanding(corpo({ evento: 'lead_faturamento' }), r, AGORA)
+  assert.equal(res.acao, 'atualizado')
+  assert.ok(res.aviso)
+})
+
+test('falha ao gravar não avisa a Camila', async () => {
+  const r = repo()
+  r.inserir = async () => 'erro'
+  assert.equal((await processarLanding(corpo({ evento: 'lead_faturamento' }), r, AGORA)).aviso, undefined)
+})
